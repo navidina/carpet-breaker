@@ -145,6 +145,7 @@ let level = 1;
 let levelCompleteTimer = 0;
 let levelAnnounceTimer = 0;
 let comboDisplays = [];
+let isNewHighScore = false;
 let mouseX = W/2;
 
 const paddle = { w:118, baseW:118, h:16, x:W/2-59, y:BOT-46, wideT:0 };
@@ -348,7 +349,19 @@ const LevelManager = {
 const ScoreSystem = {
   combo: 0,
   maxMultiplier: 10,
-  onFlowerDestroyed(flower, position) {},
+  onFlowerDestroyed(flower, position) {
+    // 1. Increment combo counter
+    this.combo++;
+    // 2. Calculate points: basePoints * min(combo, maxMultiplier)
+    //    - shah flowers = 25 base points
+    //    - khatai/barg flowers = 10 base points
+    const basePoints = (flower.kind === 'shah') ? 25 : 10;
+    const points = this.calculatePoints(basePoints);
+    // 3. Add to global score
+    score += points;
+    // 4. Return { points, combo } for visual feedback
+    return { points, combo: this.combo };
+  },
   onPaddleBounce() { this.combo = 0; },
   onBallLost() { this.combo = 0; },
   calculatePoints(basePoints) { return basePoints * Math.min(Math.max(this.combo, 1), this.maxMultiplier); },
@@ -359,19 +372,67 @@ const ScoreSystem = {
 /* ---------- PauseController ---------- */
 const PauseController = {
   previousState: null,
-  pause() {},
-  resume() {},
-  restart() {},
+
+  pause() {
+    if (state !== S.PLAY && state !== S.READY) return;
+    this.previousState = state;
+    state = S.PAUSED;
+  },
+
+  resume() {
+    if (state !== S.PAUSED) return;
+    state = this.previousState || S.PLAY;
+    this.previousState = null;
+  },
+
+  restart() {
+    // Call startGame which resets everything (score=0, lives=3, level=1, combo=0, etc.)
+    startGame();
+  },
+
   isPaused() { return state === S.PAUSED; },
-  handleInput(key) {},
+
+  handleInput(key) {
+    if (key === 'Escape') {
+      if (state === S.PAUSED) {
+        this.resume();
+      } else if (state === S.PLAY || state === S.READY) {
+        this.pause();
+      }
+    }
+  },
 };
 
 /* ---------- StorageManager ---------- */
 const StorageManager = {
   STORAGE_KEY: 'golchin_highscore',
-  getHighScore() { return 0; },
-  saveHighScore(score) {},
-  isAvailable() { return false; },
+  getHighScore() {
+    if (!this.isAvailable()) return 0;
+    try {
+      const raw = localStorage.getItem(this.STORAGE_KEY);
+      if (raw === null) return 0;
+      const val = parseFloat(raw);
+      if (isNaN(val) || val < 0) return 0;
+      return val;
+    } catch(e) { return 0; }
+  },
+  saveHighScore(newScore) {
+    if (!this.isAvailable()) return;
+    try {
+      const current = this.getHighScore();
+      if (newScore > current) {
+        localStorage.setItem(this.STORAGE_KEY, String(newScore));
+      }
+    } catch(e) { /* silently fail */ }
+  },
+  isAvailable() {
+    try {
+      const testKey = '__golchin_test__';
+      localStorage.setItem(testKey, '1');
+      localStorage.removeItem(testKey);
+      return true;
+    } catch(e) { return false; }
+  },
 };
 
 /* ---------- چیدمان گل‌ها ---------- */
@@ -413,6 +474,7 @@ function resetBall(){
   balls = [ Object.assign(newBall(paddle.x+paddle.w/2, paddle.y-10, 0, 0), {stuck:true}) ];
 }
 function launch(){
+  if(levelAnnounceTimer > 0) return; // Block during announcement
   for(const b of balls) if(b.stuck){
     b.stuck=false;
     const a = -Math.PI/2 + (Math.random()*.5-.25);
@@ -718,6 +780,30 @@ function drawHUD(){
       ctx.stroke();
     }
   }
+  // Level indicator (top-center, only in PLAY/PAUSED)
+  if(state === S.PLAY || state === S.PAUSED){
+    ctx.fillStyle = C.nokhodi;
+    ctx.font = "bold 14px 'Vazirmatn', Tahoma, Arial";
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(LevelManager.getLevelDisplayString(), W/2, TOP - BORDER/2);
+  }
+
+  // Pause button (top-right, only in PLAY/READY)
+  if(state === S.PLAY || state === S.READY){
+    const pbX = W - BORDER - 52, pbY = TOP - BORDER + 6;
+    const pbW = 44, pbH = 44;
+    // Button background with contrast (sormei with alpha >= 3:1 against canvas bg)
+    ctx.fillStyle = 'rgba(43,36,54,0.85)';
+    ctx.fillRect(pbX, pbY, pbW, pbH);
+    ctx.strokeStyle = C.nokhodi;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(pbX, pbY, pbW, pbH);
+    // Pause icon (two vertical bars)
+    ctx.fillStyle = C.nokhodi;
+    ctx.fillRect(pbX + 14, pbY + 11, 6, 22);
+    ctx.fillRect(pbX + 24, pbY + 11, 6, 22);
+  }
 }
 
 /* ---------- ذرات ---------- */
@@ -864,6 +950,7 @@ function update(dt, t){
       b.vx = Math.cos(ang)*sp; b.vy = Math.sin(ang)*sp;
       b.y = paddle.y - b.r - 1;
       Sound.tombak({gain:.5});
+      ScoreSystem.onPaddleBounce();
     }
 
     // گل‌ها
@@ -875,15 +962,31 @@ function update(dt, t){
         const dot=(b.vx*nx+b.vy*ny)/d;
         if(dot<0){ b.vx-=2*dot*nx/d; b.vy-=2*dot*ny/d; }
         if(f.hp<=0){
-          score += f.max===2? 25 : 10;
+          const result = ScoreSystem.onFlowerDestroyed(f, {x: f.x, y: f.y});
           burst(f.x,f.y, f.kind==='shah'?C.lakiL:(f.kind==='barg'?C.olive:C.ajor), 14);
           shake = 4;
-          const note = SCALE[Math.min(combo, SCALE.length-1)];
+          const note = SCALE[Math.min(result.combo, SCALE.length-1)];
           Sound.pluck(note, {dur: f.max===2?.6:.42, gain:.34, bright: f.max===2?1.3:1, warm:false});
           if(f.max===2) Sound.pluck(note*1.5, {dur:.5, gain:.18, bright:.9}); // پنجم هارمونیک برای شاه‌عباسی
-          combo++;
-          if(Math.random()<0.12){
+          // Reward sound when combo first reaches 5
+          if(result.combo === 5){
+            Sound.ney(659.25, {dur:.6, gain:.35});
+            Sound.pluck(784, {dur:.4, gain:.2, bright:1.5});
+          }
+          const config = LevelManager.getConfig(LevelManager.currentLevel);
+          const dropProb = config ? config.dropProbability : 0.12;
+          if(Math.random() < dropProb){
             drops.push({x:f.x,y:f.y,vy:1.6,type: Math.random()<.5?'multi':'wide'});
+          }
+          // Combo visual feedback when combo >= 3
+          if(result.combo >= 3){
+            comboDisplays.push({
+              x: f.x,
+              y: f.y - 20,
+              value: result.combo,
+              startTime: performance.now(),
+              duration: 600,
+            });
           }
         } else { burst(b.x,b.y,C.ajor,5); Sound.pluck(SCALE[0]*0.75, {dur:.22, gain:.14, warm:true}); }
         break;
@@ -897,13 +1000,13 @@ function update(dt, t){
   if(balls.length===0 && state===S.PLAY){
     lives--;
     shake = 8;
-    combo = 0;
+    ScoreSystem.onBallLost();
     Sound.tombak({gain:.4});
     if(!Sound.muted){
       const c=Sound.ensure();
       if(c){ setTimeout(()=>Sound.pluck(196,{dur:.5,gain:.22,warm:true}), 90); }
     }
-    if(lives<=0){ state=S.OVER; showOverlay(); }
+    if(lives<=0){ const prevHigh = StorageManager.getHighScore(); StorageManager.saveHighScore(score); isNewHighScore = score > prevHigh; state=S.OVER; showOverlay(); }
     else { resetBall(); state=S.READY; }
   }
 
@@ -933,6 +1036,10 @@ function update(dt, t){
 
   for(const s of sparks){ s.x+=s.vx; s.y+=s.vy; s.vy+=.06; s.life-=.03; }
   sparks = sparks.filter(s=>s.life>0);
+
+  // Remove expired combo displays
+  const nowCD = performance.now();
+  comboDisplays = comboDisplays.filter(cd => (nowCD - cd.startTime) < cd.duration);
 
   if(shake>0) shake = Math.max(0, shake-.5);
 
@@ -1004,6 +1111,32 @@ function render(t){
   }
   ctx.globalAlpha=1;
 
+  // Combo multiplier displays
+  const nowRender = performance.now();
+  for(const cd of comboDisplays){
+    const elapsed = nowRender - cd.startTime;
+    const progress = elapsed / cd.duration;
+    if(progress >= 1) continue;
+
+    // Scale animation: starts large, shrinks to normal, then fades
+    const scale = progress < 0.3 ? 1.5 - progress : 1.2 - progress * 0.5;
+    const alpha = 1 - progress;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(cd.x, cd.y - progress * 30); // float upward
+    ctx.scale(scale, scale);
+    ctx.font = "bold 22px 'Vazirmatn', Tahoma, Arial";
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = C.gold;
+    ctx.strokeStyle = C.sormei;
+    ctx.lineWidth = 3;
+    ctx.strokeText('\u00d7' + faDigits(cd.value), 0, 0);
+    ctx.fillText('\u00d7' + faDigits(cd.value), 0, 0);
+    ctx.restore();
+  }
+
   drawHUD();
 
   if(state===S.READY){
@@ -1012,6 +1145,48 @@ function render(t){
     ctx.textAlign='center';
     ctx.fillText('کلیک یا لمس کن تا توپ رها شود', W/2, BOT-100);
   }
+
+  // Level announcement overlay
+  if(state === S.READY && levelAnnounceTimer > 0){
+    ctx.fillStyle = 'rgba(23,17,20,.6)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = C.gold;
+    ctx.font = "bold 42px 'Vazirmatn', Tahoma, Arial";
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(LevelManager.getLevelDisplayString(), W/2, H/2);
+  }
+
+  // Pause overlay
+  if(state === S.PAUSED){
+    ctx.fillStyle = 'rgba(23,17,20,.7)';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.fillStyle = C.nokhodi;
+    ctx.font = "bold 36px 'Vazirmatn', Tahoma, Arial";
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('\u23F8 \u0645\u06A9\u062B', W/2, H/2 - 60);
+
+    // Resume button area
+    ctx.fillStyle = C.laki;
+    ctx.fillRect(W/2 - 90, H/2 - 10, 180, 44);
+    ctx.strokeStyle = C.nokhodi;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(W/2 - 90, H/2 - 10, 180, 44);
+    ctx.fillStyle = C.cream;
+    ctx.font = "bold 18px 'Vazirmatn', Tahoma, Arial";
+    ctx.fillText('\u0627\u062F\u0627\u0645\u0647', W/2, H/2 + 12);
+
+    // Restart button area
+    ctx.fillStyle = C.sormei;
+    ctx.fillRect(W/2 - 90, H/2 + 50, 180, 44);
+    ctx.strokeStyle = C.nokhodi;
+    ctx.strokeRect(W/2 - 90, H/2 + 50, 180, 44);
+    ctx.fillStyle = C.cream;
+    ctx.fillText('\u0634\u0631\u0648\u0639 \u0645\u062C\u062F\u062F', W/2, H/2 + 72);
+  }
+
   ctx.restore();
 }
 
@@ -1029,6 +1204,9 @@ function loop(t){
       // Advance to next level or win
       if(typeof LevelManager !== 'undefined' && LevelManager.advanceLevel){
         if(!LevelManager.advanceLevel()){
+          const prevHigh = StorageManager.getHighScore();
+          StorageManager.saveHighScore(score);
+          isNewHighScore = score > prevHigh;
           state = S.WIN;
           showOverlay();
         } else {
@@ -1039,6 +1217,7 @@ function loop(t){
             buildFlowers();
           }
           resetBall();
+          levelAnnounceTimer = 1500;
           state = S.READY;
         }
       } else {
@@ -1048,7 +1227,12 @@ function loop(t){
       }
     }
   } else if(state===S.PLAY || state===S.READY){
-    update(dt, t);
+    if(state === S.READY && levelAnnounceTimer > 0){
+      levelAnnounceTimer -= dt;
+      if(levelAnnounceTimer < 0) levelAnnounceTimer = 0;
+    } else {
+      update(dt, t);
+    }
   }
   render(t);
   requestAnimationFrame(loop);
@@ -1059,28 +1243,52 @@ function toCanvasX(clientX){
   const r = cvs.getBoundingClientRect();
   return (clientX - r.left) * (W / r.width);
 }
-cvs.addEventListener('mousemove', e => mouseX = toCanvasX(e.clientX));
-cvs.addEventListener('touchmove', e => { e.preventDefault(); mouseX = toCanvasX(e.touches[0].clientX); }, {passive:false});
-cvs.addEventListener('touchstart', e => { e.preventDefault(); mouseX = toCanvasX(e.touches[0].clientX); if(state===S.READY) launch(); }, {passive:false});
-cvs.addEventListener('mousedown', () => { if(state===S.READY) launch(); });
+function toCanvasY(clientY){
+  const r = cvs.getBoundingClientRect();
+  return (clientY - r.top) * (H / r.height);
+}
+cvs.addEventListener('mousemove', e => { if(state !== S.PAUSED && state !== S.LEVEL_COMPLETE) mouseX = toCanvasX(e.clientX); });
+cvs.addEventListener('touchmove', e => { e.preventDefault(); if(state !== S.PAUSED && state !== S.LEVEL_COMPLETE) mouseX = toCanvasX(e.touches[0].clientX); }, {passive:false});
+cvs.addEventListener('touchstart', e => { e.preventDefault(); if(state === S.PAUSED || state === S.LEVEL_COMPLETE) return; mouseX = toCanvasX(e.touches[0].clientX); const ty = toCanvasY(e.touches[0].clientY); const pbX = W - BORDER - 52, pbY = TOP - BORDER + 6; if((state === S.PLAY || state === S.READY) && mouseX >= pbX && mouseX <= pbX + 44 && ty >= pbY && ty <= pbY + 44){ PauseController.pause(); return; } if(state===S.READY) launch(); }, {passive:false});
+cvs.addEventListener('mousedown', (e) => { if(state === S.PAUSED || state === S.LEVEL_COMPLETE) return; const mx = toCanvasX(e.clientX); const my = toCanvasY(e.clientY); const pbX = W - BORDER - 52, pbY = TOP - BORDER + 6; if((state === S.PLAY || state === S.READY) && mx >= pbX && mx <= pbX + 44 && my >= pbY && my <= pbY + 44){ PauseController.pause(); return; } if(state===S.READY) launch(); });
 window.addEventListener('keydown', e => {
+  if(e.key==='Escape') { PauseController.handleInput('Escape'); return; }
+  if(state === S.PAUSED || state === S.LEVEL_COMPLETE) return; // Block all other inputs when paused or level complete
   if(e.key==='ArrowLeft') mouseX = Math.max(LEFT, mouseX-34);
   if(e.key==='ArrowRight') mouseX = Math.min(RIGHT, mouseX+34);
   if(e.key===' ' && state===S.READY) launch();
 });
 
+// Pause overlay click handler
+cvs.addEventListener('click', (e) => {
+  if(state !== S.PAUSED) return;
+  const r = cvs.getBoundingClientRect();
+  const x = (e.clientX - r.left) * (W / r.width);
+  const y = (e.clientY - r.top) * (H / r.height);
+
+  // Resume button bounds: W/2-90, H/2-10, 180, 44
+  if(x >= W/2-90 && x <= W/2+90 && y >= H/2-10 && y <= H/2+34){
+    PauseController.resume();
+  }
+  // Restart button bounds: W/2-90, H/2+50, 180, 44
+  if(x >= W/2-90 && x <= W/2+90 && y >= H/2+50 && y <= H/2+94){
+    PauseController.restart();
+  }
+});
+
 function showOverlay(){
   const h1 = overlay.querySelector('h1');
   const sub = overlay.querySelector('.sub');
+  const newRecordText = isNewHighScore ? '\nرکورد جدید! 🎉' : '';
   if(state===S.WIN){
     h1.textContent = 'گل‌چینی تمام شد!';
-    sub.textContent = 'همه‌ی مراحل را گذراندی! امتیاز نهایی: ' + faDigits(score);
+    sub.textContent = 'همه‌ی مراحل را گذراندی! امتیاز نهایی: ' + faDigits(score) + newRecordText;
     startBtn.textContent = 'بافت دوباره';
     // آرپژ صعودی جشن پیروزی روی گام
     SCALE.forEach((note,i)=> setTimeout(()=>Sound.pluck(note,{dur:.5,gain:.24,bright:1.1}), i*90));
   } else if(state===S.OVER){
     h1.textContent = 'ریشه‌ها توپ را بلعیدند';
-    sub.textContent = 'جان‌ها تمام شد. امتیاز: ' + faDigits(score);
+    sub.textContent = 'جان‌ها تمام شد. امتیاز: ' + faDigits(score) + newRecordText;
     startBtn.textContent = 'تلاش دوباره';
     Sound.pluck(220,{dur:.4,gain:.24,warm:true});
     setTimeout(()=>Sound.pluck(164.8,{dur:.7,gain:.26,warm:true}), 180);
@@ -1090,8 +1298,10 @@ function showOverlay(){
 
 function startGame(){
   Sound.ensure();
-  score=0; lives=3; drops=[]; sparks=[]; combo=0;
+  score=0; lives=3; drops=[]; sparks=[]; ScoreSystem.reset();
+  comboDisplays = [];
   level = 1;
+  isNewHighScore = false;
   paddle.w = paddle.baseW; paddle.wideT=0;
   LevelManager.init();
   LevelManager.reset();
@@ -1101,6 +1311,7 @@ function startGame(){
     buildFlowers();
   }
   resetBall();
+  levelAnnounceTimer = 1500;
   state = S.READY;
   overlay.classList.add('hidden');
 }
@@ -1126,6 +1337,16 @@ addEventListener('resize', fit); fit();
 
 buildFlowers();          // فرش کامل در صفحه‌ی شروع دیده شود (menu display only)
 resetBall();
+
+// Display high score on initial menu screen
+function updateMenuHighScore(){
+  const sub = overlay.querySelector('.sub');
+  const baseText = 'فرش‌شکنِ ایرانی — توپ را با شانه‌ی گلیم‌باف نگه دار و گل‌های متنِ فرش را بچین. ترنج و لچک‌ها کمانه می‌دهند؛ اگر توپ به ریشه‌ها برسد، یک جان از دست می‌رود.';
+  const hs = StorageManager.getHighScore();
+  sub.textContent = baseText + '\n\nبهترین: ' + faDigits(hs);
+}
+updateMenuHighScore();
+
 requestAnimationFrame(loop);
 })();
 </script>
