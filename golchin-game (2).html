@@ -138,9 +138,13 @@ const LEFT = BORDER, RIGHT = W - BORDER;
 const FW = RIGHT - LEFT;        // عرض متن
 
 /* ---------- وضعیت بازی ---------- */
-const S = { MENU:0, READY:1, PLAY:2, OVER:3, WIN:4 };
+const S = { MENU:0, READY:1, PLAY:2, OVER:3, WIN:4, PAUSED:5, LEVEL_COMPLETE:6 };
 let state = S.MENU;
 let score = 0, lives = 3, shake = 0;
+let level = 1;
+let levelCompleteTimer = 0;
+let levelAnnounceTimer = 0;
+let comboDisplays = [];
 let mouseX = W/2;
 
 const paddle = { w:118, baseW:118, h:16, x:W/2-59, y:BOT-46, wideT:0 };
@@ -160,6 +164,215 @@ const lachak = [
   {cx:LEFT,  cy:TOP, r:120}, {cx:RIGHT, cy:TOP, r:120},
   {cx:LEFT,  cy:BOT, r:78},  {cx:RIGHT, cy:BOT, r:78},
 ];
+
+/* ---------- LevelManager ---------- */
+const LevelManager = {
+  currentLevel: 1,
+  totalLevels: 5,
+  levelConfigs: [],
+  init() {
+    this.levelConfigs = [];
+    for (let level = 1; level <= this.totalLevels; level++) {
+      // Speed multiplier: 1.0 + 0.08 * (level - 1), capped at 1.5
+      const speedMultiplier = Math.min(1.0 + 0.08 * (level - 1), 1.5);
+
+      // Shah-abbasi ratio: ~20% for L1, ~25% for L2, >=40% at L3, +10pp per level, capped at 70%
+      let shahRatio;
+      if (level === 1) shahRatio = 0.20;
+      else if (level === 2) shahRatio = 0.25;
+      else shahRatio = Math.min(0.40 + 0.10 * (level - 3), 0.70);
+
+      // Drop probability: 0.12 base, reduced by 30% for levels >= 4
+      const dropProbability = level >= 4 ? 0.12 * 0.7 : 0.12;
+
+      // Flower counts from design table
+      const flowerCounts = [45, 55, 60, 65, 70];
+      const flowerCount = flowerCounts[level - 1];
+
+      // Arrangement patterns from design table
+      const arrangements = ['grid', 'offset', 'diamond', 'rings', 'honeycomb'];
+      const arrangement = arrangements[level - 1];
+
+      this.levelConfigs.push({
+        level: level,
+        flowerCount: flowerCount,
+        shahRatio: shahRatio,
+        arrangement: arrangement,
+        speedMultiplier: speedMultiplier,
+        dropProbability: dropProbability,
+      });
+    }
+  },
+  getConfig(levelNum) {
+    if (!this.levelConfigs.length) return null;
+    // Clamp to valid range [1, totalLevels]
+    const clamped = Math.max(1, Math.min(levelNum, this.totalLevels));
+    return this.levelConfigs[clamped - 1];
+  },
+  buildFlowersForLevel(levelNum) {
+    const config = this.getConfig(levelNum);
+    if (!config) return [];
+    const result = [];
+    const chTop = TOP + 14, chBot = BOT - 120;
+    const fieldW = FW;
+    const fieldH = chBot - chTop;
+    const centerX = LEFT + fieldW / 2;
+    const centerY = chTop + fieldH / 2;
+
+    // Generate candidate positions based on arrangement type
+    let candidates = [];
+    const arr = config.arrangement;
+
+    if (arr === 'grid') {
+      const cols = 9, rows = 12;
+      const cw = fieldW / cols;
+      const ch = fieldH / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let cIdx = 0; cIdx < cols; cIdx++) {
+          const x = LEFT + cw * (cIdx + 0.5);
+          const y = chTop + ch * (r + 0.5);
+          candidates.push({ x, y, r: r, c: cIdx });
+        }
+      }
+    } else if (arr === 'offset') {
+      const cols = 9, rows = 12;
+      const cw = fieldW / cols;
+      const ch = fieldH / rows;
+      for (let r = 0; r < rows; r++) {
+        const offset = (r % 2) ? cw * 0.5 : 0;
+        for (let cIdx = 0; cIdx < cols; cIdx++) {
+          const x = LEFT + cw * (cIdx + 0.5) + offset;
+          const y = chTop + ch * (r + 0.5);
+          if (x > LEFT && x < RIGHT) {
+            candidates.push({ x, y, r: r, c: cIdx });
+          }
+        }
+      }
+    } else if (arr === 'diamond') {
+      const cols = 10, rows = 14;
+      const cw = fieldW / cols;
+      const ch = fieldH / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let cIdx = 0; cIdx < cols; cIdx++) {
+          const x = LEFT + cw * (cIdx + 0.5);
+          const y = chTop + ch * (r + 0.5);
+          // Diamond pattern: only include if within diamond shape
+          const nx = Math.abs((x - centerX) / (fieldW * 0.5));
+          const ny = Math.abs((y - centerY) / (fieldH * 0.5));
+          if (nx + ny <= 1.0) {
+            candidates.push({ x, y, r: r, c: cIdx });
+          }
+        }
+      }
+    } else if (arr === 'rings') {
+      // Concentric rings around center
+      const ringCount = 6;
+      const maxR = Math.min(fieldW, fieldH) * 0.42;
+      for (let ring = 1; ring <= ringCount; ring++) {
+        const radius = (ring / ringCount) * maxR;
+        const circumference = 2 * Math.PI * radius;
+        const count = Math.max(6, Math.round(circumference / 40));
+        for (let i = 0; i < count; i++) {
+          const angle = (i / count) * 2 * Math.PI;
+          const x = centerX + Math.cos(angle) * radius;
+          const y = centerY + Math.sin(angle) * radius;
+          candidates.push({ x, y, r: ring, c: i });
+        }
+      }
+    } else if (arr === 'honeycomb') {
+      // Dense hexagonal packing
+      const spacing = 42;
+      const rowH = spacing * Math.sqrt(3) / 2;
+      let rowIdx = 0;
+      for (let y = chTop + spacing / 2; y < chBot - spacing / 2; y += rowH) {
+        const offset = (rowIdx % 2) ? spacing * 0.5 : 0;
+        let colIdx = 0;
+        for (let x = LEFT + spacing / 2 + offset; x < RIGHT - spacing / 2; x += spacing) {
+          candidates.push({ x, y, r: rowIdx, c: colIdx });
+          colIdx++;
+        }
+        rowIdx++;
+      }
+    }
+
+    // Filter out candidates that overlap obstacles (toranj, pendants, lachaks)
+    const validCandidates = candidates.filter(pos => {
+      if (Math.hypot(pos.x - toranj.x, pos.y - toranj.y) < toranj.r + 34) return false;
+      if (Math.hypot(pos.x - pendUp.x, pos.y - pendUp.y) < pendUp.r + 30) return false;
+      if (Math.hypot(pos.x - pendDn.x, pos.y - pendDn.y) < pendDn.r + 30) return false;
+      for (const L of lachak) {
+        if (Math.hypot(pos.x - L.cx, pos.y - L.cy) < L.r + 26) return false;
+      }
+      return true;
+    });
+
+    // Assign flower types based on shahRatio
+    const shahRatio = config.shahRatio;
+    for (let i = 0; i < validCandidates.length; i++) {
+      const pos = validCandidates[i];
+      // Determine if this flower is shah-abbasi
+      const isShah = (i / validCandidates.length) < shahRatio ||
+                     Math.hypot(pos.x - toranj.x, pos.y - toranj.y) < toranj.r + 120;
+      // Among non-shah flowers, mix khatai and barg
+      let kind, hp, max;
+      if (isShah) {
+        kind = 'shah'; hp = 2; max = 2;
+      } else {
+        kind = ((pos.r * pos.c) % 5 === 0) ? 'barg' : 'khatai';
+        hp = 1; max = 1;
+      }
+      result.push({
+        x: pos.x,
+        y: pos.y,
+        r: 19,
+        hp: hp,
+        max: max,
+        kind: kind,
+        rot: ((pos.r * 13 + pos.c * 7) % 8) * (Math.PI / 16),
+        wob: Math.random() * Math.PI * 2
+      });
+    }
+
+    return result;
+  },
+  advanceLevel() {
+    if (this.currentLevel >= this.totalLevels) return false;
+    this.currentLevel++;
+    return true;
+  },
+  reset() { this.currentLevel = 1; },
+  getLevelDisplayString() { return 'مرحله ' + faDigits(this.currentLevel); },
+};
+
+/* ---------- ScoreSystem ---------- */
+const ScoreSystem = {
+  combo: 0,
+  maxMultiplier: 10,
+  onFlowerDestroyed(flower, position) {},
+  onPaddleBounce() { this.combo = 0; },
+  onBallLost() { this.combo = 0; },
+  calculatePoints(basePoints) { return basePoints * Math.min(Math.max(this.combo, 1), this.maxMultiplier); },
+  getCombo() { return this.combo; },
+  reset() { this.combo = 0; },
+};
+
+/* ---------- PauseController ---------- */
+const PauseController = {
+  previousState: null,
+  pause() {},
+  resume() {},
+  restart() {},
+  isPaused() { return state === S.PAUSED; },
+  handleInput(key) {},
+};
+
+/* ---------- StorageManager ---------- */
+const StorageManager = {
+  STORAGE_KEY: 'golchin_highscore',
+  getHighScore() { return 0; },
+  saveHighScore(score) {},
+  isAvailable() { return false; },
+};
 
 /* ---------- چیدمان گل‌ها ---------- */
 function buildFlowers(){
@@ -724,7 +937,8 @@ function update(dt, t){
   if(shake>0) shake = Math.max(0, shake-.5);
 
   if(state===S.PLAY && flowers.every(f=>f.hp<=0)){
-    state=S.WIN; showOverlay();
+    state = S.LEVEL_COMPLETE;
+    levelCompleteTimer = 2000; // 2 seconds
   }
 }
 
@@ -805,7 +1019,37 @@ function render(t){
 let last = 0;
 function loop(t){
   const dt = Math.min(t-last, 40); last = t;
-  if(state===S.PLAY || state===S.READY) update(dt, t);
+  if(state===S.PAUSED){
+    // No physics updates during pause — render only
+  } else if(state===S.LEVEL_COMPLETE){
+    // Countdown timer for level-complete state
+    levelCompleteTimer -= dt;
+    if(levelCompleteTimer <= 0){
+      levelCompleteTimer = 0;
+      // Advance to next level or win
+      if(typeof LevelManager !== 'undefined' && LevelManager.advanceLevel){
+        if(!LevelManager.advanceLevel()){
+          state = S.WIN;
+          showOverlay();
+        } else {
+          level = LevelManager.currentLevel;
+          flowers = LevelManager.buildFlowersForLevel(LevelManager.currentLevel);
+          // Fallback: if LevelManager returns empty, use old buildFlowers
+          if (!flowers || flowers.length === 0) {
+            buildFlowers();
+          }
+          resetBall();
+          state = S.READY;
+        }
+      } else {
+        // Fallback if LevelManager not yet implemented
+        state = S.WIN;
+        showOverlay();
+      }
+    }
+  } else if(state===S.PLAY || state===S.READY){
+    update(dt, t);
+  }
   render(t);
   requestAnimationFrame(loop);
 }
@@ -830,7 +1074,7 @@ function showOverlay(){
   const sub = overlay.querySelector('.sub');
   if(state===S.WIN){
     h1.textContent = 'گل‌چینی تمام شد!';
-    sub.textContent = 'همه‌ی گل‌های متن را چیدی. امتیاز نهایی: ' + faDigits(score);
+    sub.textContent = 'همه‌ی مراحل را گذراندی! امتیاز نهایی: ' + faDigits(score);
     startBtn.textContent = 'بافت دوباره';
     // آرپژ صعودی جشن پیروزی روی گام
     SCALE.forEach((note,i)=> setTimeout(()=>Sound.pluck(note,{dur:.5,gain:.24,bright:1.1}), i*90));
@@ -847,8 +1091,15 @@ function showOverlay(){
 function startGame(){
   Sound.ensure();
   score=0; lives=3; drops=[]; sparks=[]; combo=0;
+  level = 1;
   paddle.w = paddle.baseW; paddle.wideT=0;
-  buildFlowers();
+  LevelManager.init();
+  LevelManager.reset();
+  flowers = LevelManager.buildFlowersForLevel(1);
+  // Fallback: if LevelManager returns empty array, use old buildFlowers
+  if (!flowers || flowers.length === 0) {
+    buildFlowers();
+  }
   resetBall();
   state = S.READY;
   overlay.classList.add('hidden');
