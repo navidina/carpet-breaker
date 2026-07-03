@@ -478,7 +478,8 @@ function launch(){
   for(const b of balls) if(b.stuck){
     b.stuck=false;
     const a = -Math.PI/2 + (Math.random()*.5-.25);
-    const sp = 6.4;
+    const config = LevelManager.getConfig(LevelManager.currentLevel);
+    const sp = 6.4 * (config ? config.speedMultiplier : 1.0);
     b.vx = Math.cos(a)*sp; b.vy = Math.sin(a)*sp;
   }
   state = S.PLAY;
@@ -763,46 +764,66 @@ function drawPaddle(){
 
 /* ---------- HUD ---------- */
 function drawHUD(){
-  ctx.fillStyle=C.nokhodi;
-  ctx.font="bold 15px 'Vazirmatn', Tahoma, Arial";
-  ctx.textAlign='right'; ctx.textBaseline='middle';
-  ctx.fillText('امتیاز  ' + faDigits(score), W-BORDER-10, TOP-BORDER/2);
-  // جان‌ها: دسته‌ریشه در پایین
-  ctx.textAlign='left';
-  ctx.fillText('جان', LEFT+8, TOP-BORDER/2);
-  for(let i=0;i<lives;i++){
-    const lx = LEFT+48+i*20;
-    ctx.strokeStyle=C.nokhodi; ctx.lineWidth=2;
-    for(let k=-1;k<=1;k++){
+  const hudY = TOP - BORDER/2;
+  
+  // Dark background strip for HUD readability (covers the border rosettes in the text area)
+  ctx.fillStyle = 'rgba(30,20,25,0.75)';
+  ctx.fillRect(LEFT - 4, TOP - BORDER + 2, FW + 8, BORDER - 4);
+  
+  // Score (top-right)
+  ctx.fillStyle = C.gold;
+  ctx.font = "bold 17px 'Vazirmatn', Tahoma, Arial";
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+  ctx.lineWidth = 3;
+  ctx.strokeText('امتیاز  ' + faDigits(score), W - BORDER - 10, hudY);
+  ctx.fillText('امتیاز  ' + faDigits(score), W - BORDER - 10, hudY);
+  
+  // Lives (top-left)
+  ctx.fillStyle = C.gold;
+  ctx.font = "bold 17px 'Vazirmatn', Tahoma, Arial";
+  ctx.textAlign = 'left';
+  ctx.strokeText('جان', LEFT + 8, hudY);
+  ctx.fillText('جان', LEFT + 8, hudY);
+  // Life icons
+  for(let i = 0; i < lives; i++){
+    const lx = LEFT + 52 + i * 22;
+    ctx.strokeStyle = C.nokhodi; ctx.lineWidth = 2.5;
+    for(let k = -1; k <= 1; k++){
       ctx.beginPath();
-      ctx.moveTo(lx+k*4, TOP-BORDER/2-6);
-      ctx.lineTo(lx+k*5, TOP-BORDER/2+7);
+      ctx.moveTo(lx + k * 4, hudY - 7);
+      ctx.lineTo(lx + k * 5, hudY + 7);
       ctx.stroke();
     }
   }
-  // Level indicator (top-center, only in PLAY/PAUSED)
-  if(state === S.PLAY || state === S.PAUSED){
-    ctx.fillStyle = C.nokhodi;
-    ctx.font = "bold 14px 'Vazirmatn', Tahoma, Arial";
+  
+  // Level indicator (top-center, only in PLAY/PAUSED/READY)
+  if(state === S.PLAY || state === S.PAUSED || state === S.READY){
+    ctx.fillStyle = C.cream;
+    ctx.font = "bold 16px 'Vazirmatn', Tahoma, Arial";
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(LevelManager.getLevelDisplayString(), W/2, TOP - BORDER/2);
+    ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+    ctx.lineWidth = 3;
+    ctx.strokeText(LevelManager.getLevelDisplayString(), W/2, hudY);
+    ctx.fillText(LevelManager.getLevelDisplayString(), W/2, hudY);
   }
 
-  // Pause button (top-right, only in PLAY/READY)
+  // Pause button (top-right corner of play area, only in PLAY/READY)
   if(state === S.PLAY || state === S.READY){
-    const pbX = W - BORDER - 52, pbY = TOP - BORDER + 6;
-    const pbW = 44, pbH = 44;
-    // Button background with contrast (sormei with alpha >= 3:1 against canvas bg)
-    ctx.fillStyle = 'rgba(43,36,54,0.85)';
+    const pbX = RIGHT - 48, pbY = TOP + 6;
+    const pbW = 42, pbH = 42;
+    // Button background
+    ctx.fillStyle = 'rgba(43,36,54,0.9)';
     ctx.fillRect(pbX, pbY, pbW, pbH);
     ctx.strokeStyle = C.nokhodi;
     ctx.lineWidth = 1.5;
     ctx.strokeRect(pbX, pbY, pbW, pbH);
     // Pause icon (two vertical bars)
     ctx.fillStyle = C.nokhodi;
-    ctx.fillRect(pbX + 14, pbY + 11, 6, 22);
-    ctx.fillRect(pbX + 24, pbY + 11, 6, 22);
+    ctx.fillRect(pbX + 13, pbY + 11, 6, 20);
+    ctx.fillRect(pbX + 23, pbY + 11, 6, 20);
   }
 }
 
@@ -945,7 +966,7 @@ function update(dt, t){
     if(b.vy>0 && b.y+b.r>=paddle.y && b.y+b.r<=paddle.y+paddle.h+10 &&
        b.x>=paddle.x-b.r && b.x<=paddle.x+paddle.w+b.r){
       const hit = (b.x-(paddle.x+paddle.w/2))/(paddle.w/2);
-      const sp = Math.min(Math.hypot(b.vx,b.vy)*1.015, 9.5);
+      const sp = Math.min(Math.hypot(b.vx,b.vy)*1.015, 6.4 * 1.5);
       const ang = -Math.PI/2 + hit*1.05;
       b.vx = Math.cos(ang)*sp; b.vy = Math.sin(ang)*sp;
       b.y = paddle.y - b.r - 1;
@@ -1006,7 +1027,7 @@ function update(dt, t){
       const c=Sound.ensure();
       if(c){ setTimeout(()=>Sound.pluck(196,{dur:.5,gain:.22,warm:true}), 90); }
     }
-    if(lives<=0){ const prevHigh = StorageManager.getHighScore(); StorageManager.saveHighScore(score); isNewHighScore = score > prevHigh; state=S.OVER; showOverlay(); }
+    if(lives<=0){ const prevHigh = StorageManager.getHighScore(); StorageManager.saveHighScore(score); isNewHighScore = score > prevHigh; state=S.OVER; showOverlay(); updateMenuHighScore(); }
     else { resetBall(); state=S.READY; }
   }
 
@@ -1157,6 +1178,20 @@ function render(t){
     ctx.fillText(LevelManager.getLevelDisplayString(), W/2, H/2);
   }
 
+  // Level complete message
+  if(state === S.LEVEL_COMPLETE){
+    ctx.fillStyle = 'rgba(23,17,20,.5)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = C.gold;
+    ctx.font = "bold 32px 'Vazirmatn', Tahoma, Arial";
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('!مرحله تمام شد', W/2, H/2 - 20);
+    ctx.fillStyle = C.nokhodi;
+    ctx.font = "18px 'Vazirmatn', Tahoma, Arial";
+    ctx.fillText('مرحله بعدی در حال آماده\u200Cسازی...', W/2, H/2 + 20);
+  }
+
   // Pause overlay
   if(state === S.PAUSED){
     ctx.fillStyle = 'rgba(23,17,20,.7)';
@@ -1209,6 +1244,7 @@ function loop(t){
           isNewHighScore = score > prevHigh;
           state = S.WIN;
           showOverlay();
+          updateMenuHighScore();
         } else {
           level = LevelManager.currentLevel;
           flowers = LevelManager.buildFlowersForLevel(LevelManager.currentLevel);
@@ -1249,8 +1285,8 @@ function toCanvasY(clientY){
 }
 cvs.addEventListener('mousemove', e => { if(state !== S.PAUSED && state !== S.LEVEL_COMPLETE) mouseX = toCanvasX(e.clientX); });
 cvs.addEventListener('touchmove', e => { e.preventDefault(); if(state !== S.PAUSED && state !== S.LEVEL_COMPLETE) mouseX = toCanvasX(e.touches[0].clientX); }, {passive:false});
-cvs.addEventListener('touchstart', e => { e.preventDefault(); if(state === S.PAUSED || state === S.LEVEL_COMPLETE) return; mouseX = toCanvasX(e.touches[0].clientX); const ty = toCanvasY(e.touches[0].clientY); const pbX = W - BORDER - 52, pbY = TOP - BORDER + 6; if((state === S.PLAY || state === S.READY) && mouseX >= pbX && mouseX <= pbX + 44 && ty >= pbY && ty <= pbY + 44){ PauseController.pause(); return; } if(state===S.READY) launch(); }, {passive:false});
-cvs.addEventListener('mousedown', (e) => { if(state === S.PAUSED || state === S.LEVEL_COMPLETE) return; const mx = toCanvasX(e.clientX); const my = toCanvasY(e.clientY); const pbX = W - BORDER - 52, pbY = TOP - BORDER + 6; if((state === S.PLAY || state === S.READY) && mx >= pbX && mx <= pbX + 44 && my >= pbY && my <= pbY + 44){ PauseController.pause(); return; } if(state===S.READY) launch(); });
+cvs.addEventListener('touchstart', e => { e.preventDefault(); if(state === S.PAUSED || state === S.LEVEL_COMPLETE) return; mouseX = toCanvasX(e.touches[0].clientX); const ty = toCanvasY(e.touches[0].clientY); const pbX = RIGHT - 48, pbY = TOP + 6; if((state === S.PLAY || state === S.READY) && mouseX >= pbX && mouseX <= pbX + 42 && ty >= pbY && ty <= pbY + 42){ PauseController.pause(); return; } if(state===S.READY) launch(); }, {passive:false});
+cvs.addEventListener('mousedown', (e) => { if(state === S.PAUSED || state === S.LEVEL_COMPLETE) return; const mx = toCanvasX(e.clientX); const my = toCanvasY(e.clientY); const pbX = RIGHT - 48, pbY = TOP + 6; if((state === S.PLAY || state === S.READY) && mx >= pbX && mx <= pbX + 42 && my >= pbY && my <= pbY + 42){ PauseController.pause(); return; } if(state===S.READY) launch(); });
 window.addEventListener('keydown', e => {
   if(e.key==='Escape') { PauseController.handleInput('Escape'); return; }
   if(state === S.PAUSED || state === S.LEVEL_COMPLETE) return; // Block all other inputs when paused or level complete
