@@ -128,14 +128,47 @@ const C = {
   ink:'#1d1720'
 };
 
+/* ---------- ابزارهای رنگ ---------- */
+function hexToRGB(hex) {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return { r, g, b };
+}
+
+function rgbToHSL(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let h, s, l = (max + min) / 2;
+  if (max === min) { h = s = 0; }
+  else {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
+      case g: h = ((b - r) / d + 2) / 6; break;
+      case b: h = ((r - g) / d + 4) / 6; break;
+    }
+  }
+  return { h: h * 360, s, l };
+}
+
+function hslToCSS(h, s, l) {
+  return `hsl(${h}, ${s * 100}%, ${l * 100}%)`;
+}
+
 /* ---------- هندسه‌ی زمین ---------- */
 const FRINGE_H = 26;            // ریشه بالا و پایین
 const KILIM_H  = 14;            // گلیم‌بافت (لور)
-const BORDER   = 34;            // حاشیه خارجی (دیواره)
-const TOP  = FRINGE_H + KILIM_H + BORDER;         // لبه بالایی زمین
-const BOT  = H - FRINGE_H - KILIM_H;              // لبه پایین (خط ریشه)
-const LEFT = BORDER, RIGHT = W - BORDER;
-const FW = RIGHT - LEFT;        // عرض متن
+const OUTER_BORDER_W = 10;      // حاشیه خارجی
+const MAIN_BORDER_W  = 32;      // حاشیه اصلی (گل‌و‌بوته)
+const INNER_BORDER_W = 8;       // حاشیه داخلی
+const TOTAL_BORDER   = OUTER_BORDER_W + MAIN_BORDER_W + INNER_BORDER_W; // 50px total
+const BORDER = TOTAL_BORDER;    // backward compat
+const TOP  = FRINGE_H + KILIM_H + TOTAL_BORDER;   // لبه بالایی زمین = 90
+const BOT  = H - FRINGE_H - KILIM_H;              // لبه پایین (خط ریشه) = 880
+const LEFT = TOTAL_BORDER, RIGHT = W - TOTAL_BORDER;
+const FW = RIGHT - LEFT;        // عرض متن = 560
 
 /* ---------- وضعیت بازی ---------- */
 const S = { MENU:0, READY:1, PLAY:2, OVER:3, WIN:4, PAUSED:5, LEVEL_COMPLETE:6 };
@@ -433,6 +466,417 @@ const StorageManager = {
       return true;
     } catch(e) { return false; }
   },
+};
+
+/* ---------- BackgroundRenderer ---------- */
+const BackgroundRenderer = {
+  buffer: null,
+  bufferCtx: null,
+  currentLevel: -1,
+  dirty: true,
+
+  init() {
+    this.buffer = document.createElement('canvas');
+    this.buffer.width = W;
+    this.buffer.height = H;
+    this.bufferCtx = this.buffer.getContext('2d');
+    this.dirty = true;
+  },
+
+  getBuffer() {
+    return this.buffer;
+  },
+
+  needsRegeneration(levelNum) {
+    return this.dirty || this.currentLevel !== levelNum;
+  },
+
+  regenerate(levelNum) {
+    if (!this.buffer) this.init();
+    const bCtx = this.bufferCtx;
+    bCtx.clearRect(0, 0, W, H);
+
+    // Layer 1: Base fills
+    this.drawBaseFills(bCtx);
+
+    // Layer 2: Abrash bands (field only)
+    if (typeof AbrashGenerator !== 'undefined' && AbrashGenerator.render) {
+      AbrashGenerator.render(bCtx, LEFT, TOP, FW, BOT - TOP);
+    }
+
+    // Layer 3: Eslimi filler patterns (field only)
+    if (typeof EslimiGenerator !== 'undefined' && EslimiGenerator.render) {
+      EslimiGenerator.render(bCtx, LEFT, TOP, FW, BOT - TOP, levelNum);
+    }
+
+    // Layer 4: Border system
+    if (typeof BorderRenderer !== 'undefined' && BorderRenderer.render) {
+      BorderRenderer.render(bCtx);
+    }
+
+    // Layer 5: Knot texture overlay (entire carpet area)
+    if (typeof KnotTextureGenerator !== 'undefined' && KnotTextureGenerator.render) {
+      KnotTextureGenerator.render(bCtx, 0, TOP - TOTAL_BORDER, W, BOT - TOP + TOTAL_BORDER);
+    }
+
+    this.currentLevel = levelNum;
+    this.dirty = false;
+  },
+
+  drawBaseFills(bCtx) {
+    // Dark background outside carpet
+    bCtx.fillStyle = '#141017';
+    bCtx.fillRect(0, 0, W, H);
+
+    // Field cream background
+    bCtx.fillStyle = C.cream;
+    bCtx.fillRect(LEFT, TOP, FW, BOT - TOP);
+
+    // Border background (the full border area with dark laki fill)
+    bCtx.fillStyle = C.lakiD;
+    bCtx.fillRect(0, TOP - TOTAL_BORDER, W, TOTAL_BORDER); // top border
+    bCtx.fillRect(0, TOP - TOTAL_BORDER, TOTAL_BORDER, BOT - (TOP - TOTAL_BORDER)); // left
+    bCtx.fillRect(W - TOTAL_BORDER, TOP - TOTAL_BORDER, TOTAL_BORDER, BOT - (TOP - TOTAL_BORDER)); // right
+  }
+};
+
+/* ---------- KnotTextureGenerator ---------- */
+const KnotTextureGenerator = {
+  CELL_W: 4,       // Knot cell width (3-5px)
+  CELL_H: 3,       // Knot cell height (2-4px)
+  OPACITY: 0.15,   // Overlay opacity (10-25%)
+
+  render(ctx, x, y, w, h) {
+    ctx.save();
+    ctx.globalAlpha = this.OPACITY;
+
+    const cols = Math.ceil(w / this.CELL_W);
+    const rows = Math.ceil(h / this.CELL_H);
+
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        // Per-cell lightness variation: ±5% from neutral gray
+        const variation = (Math.random() * 0.10 - 0.05);
+        const brightness = Math.floor(128 + variation * 255);
+        const cellX = x + col * this.CELL_W;
+        const cellY = y + row * this.CELL_H;
+
+        // Slight warm tint (reduced green/blue) to simulate wool
+        ctx.fillStyle = `rgb(${brightness},${brightness - 8},${brightness - 12})`;
+        ctx.fillRect(cellX, cellY, this.CELL_W - 0.5, this.CELL_H - 0.5);
+      }
+    }
+    ctx.restore();
+  }
+};
+
+/* ---------- AbrashGenerator ---------- */
+const AbrashGenerator = {
+  render(ctx, fieldX, fieldY, fieldW, fieldH) {
+    const bandCount = 4 + Math.floor(Math.random() * 5); // 4-8 bands
+    const bandHeights = this.generateBandHeights(fieldH, bandCount);
+    let currentY = fieldY;
+
+    ctx.save();
+    for (let i = 0; i < bandCount; i++) {
+      const bandH = bandHeights[i];
+      const hueShift = (Math.random() * 0.14 - 0.07);    // ±7% hue
+      const satShift = (Math.random() * 0.12 - 0.06);    // ±6% saturation
+
+      // Create gradient for feathered edges
+      const grad = ctx.createLinearGradient(0, currentY, 0, currentY + bandH);
+      const bandColor = this.shiftColor(C.cream, hueShift, satShift);
+
+      grad.addColorStop(0, C.cream);
+      grad.addColorStop(0.15, bandColor);
+      grad.addColorStop(0.85, bandColor);
+      grad.addColorStop(1, C.cream);
+
+      ctx.fillStyle = grad;
+      ctx.fillRect(fieldX, currentY, fieldW, bandH);
+      currentY += bandH;
+    }
+    ctx.restore();
+  },
+
+  generateBandHeights(totalH, count) {
+    const heights = [];
+    let remaining = totalH;
+    for (let i = 0; i < count - 1; i++) {
+      const avg = remaining / (count - i);
+      const h = Math.max(30, Math.min(80, avg + (Math.random() - 0.5) * 40));
+      heights.push(Math.round(h));
+      remaining -= heights[i];
+    }
+    // Last band fills the rest
+    heights.push(Math.max(30, remaining));
+    return heights;
+  },
+
+  shiftColor(baseHex, hueDelta, satDelta) {
+    const rgb = hexToRGB(baseHex);
+    const hsl = rgbToHSL(rgb.r, rgb.g, rgb.b);
+    const newH = (hsl.h + hueDelta * 360 + 360) % 360;
+    const newS = Math.max(0, Math.min(1, hsl.s + satDelta));
+    return hslToCSS(newH, newS, hsl.l);
+  }
+};
+
+/* ---------- EslimiGenerator ---------- */
+const EslimiGenerator = {
+  VINE_COUNT: 12,
+  ELEMENT_SPACING: 30,
+  OPACITY: 0.45,
+  COLORS: [C.laki, C.olive, C.gold, C.ajor, C.sormei],
+
+  render(ctx, fieldX, fieldY, fieldW, fieldH, levelNum) {
+    ctx.save();
+    ctx.globalAlpha = this.OPACITY;
+    ctx.beginPath();
+    ctx.rect(fieldX, fieldY, fieldW, fieldH);
+    ctx.clip();
+
+    const vines = this.generateVines(fieldX, fieldY, fieldW, fieldH);
+    for (const vine of vines) {
+      this.drawVine(ctx, vine);
+    }
+    ctx.restore();
+  },
+
+  generateVines(fx, fy, fw, fh) {
+    const vines = [];
+    const spacing = fw / this.VINE_COUNT;
+    for (let i = 0; i < this.VINE_COUNT; i++) {
+      const baseX = fx + spacing * (i + 0.5);
+      const vine = { points: [], elements: [] };
+      let y = fy;
+      const amplitude = 15 + Math.random() * 20;
+      const frequency = 0.02 + Math.random() * 0.01;
+      const phase = Math.random() * Math.PI * 2;
+      let elemCounter = 0;
+
+      while (y < fy + fh) {
+        const x = baseX + Math.sin(y * frequency + phase) * amplitude;
+        vine.points.push({ x, y });
+        elemCounter++;
+        if (elemCounter % Math.round(this.ELEMENT_SPACING / 4) === 0) {
+          const angle = Math.cos(y * frequency + phase) * frequency * amplitude;
+          vine.elements.push({
+            type: Math.random() < 0.5 ? 'leaf' : 'blossom',
+            x, y,
+            angle: angle + (Math.random() - 0.5) * 0.5,
+            size: 4 + Math.random() * 6,
+            color: this.COLORS[Math.floor(Math.random() * this.COLORS.length)]
+          });
+        }
+        y += 4;
+      }
+      vines.push(vine);
+    }
+    return vines;
+  },
+
+  drawVine(ctx, vine) {
+    ctx.strokeStyle = C.olive;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (let i = 0; i < vine.points.length; i++) {
+      const p = vine.points[i];
+      i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y);
+    }
+    ctx.stroke();
+    for (const el of vine.elements) {
+      if (el.type === 'leaf') this.drawLeaf(ctx, el);
+      else this.drawBlossom(ctx, el);
+    }
+  },
+
+  drawLeaf(ctx, el) {
+    ctx.save();
+    ctx.translate(el.x, el.y);
+    ctx.rotate(el.angle);
+    ctx.fillStyle = el.color;
+    ctx.beginPath();
+    ctx.moveTo(0, -el.size);
+    ctx.quadraticCurveTo(el.size * 0.7, 0, 0, el.size);
+    ctx.quadraticCurveTo(-el.size * 0.7, 0, 0, -el.size);
+    ctx.fill();
+    ctx.strokeStyle = C.oliveD;
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -el.size * 0.8);
+    ctx.lineTo(0, el.size * 0.8);
+    ctx.stroke();
+    ctx.restore();
+  },
+
+  drawBlossom(ctx, el) {
+    ctx.save();
+    ctx.translate(el.x, el.y);
+    ctx.rotate(el.angle);
+    const petalCount = 5 + Math.floor(Math.random() * 3);
+    ctx.fillStyle = el.color;
+    for (let i = 0; i < petalCount; i++) {
+      const a = (i / petalCount) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.ellipse(Math.cos(a) * el.size * 0.4, Math.sin(a) * el.size * 0.4,
+                  el.size * 0.35, el.size * 0.18, a, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = C.gold;
+    ctx.beginPath();
+    ctx.arc(0, 0, el.size * 0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+};
+
+/* ---------- BorderRenderer ---------- */
+const BorderRenderer = {
+  render(ctx) {
+    this.drawOuterBorder(ctx);
+    this.drawMainBorder(ctx);
+    this.drawInnerBorder(ctx);
+    this.drawGuardStripes(ctx);
+  },
+
+  drawOuterBorder(ctx) {
+    const ow = OUTER_BORDER_W;
+    ctx.fillStyle = C.nokhodi;
+    ctx.fillRect(0, TOP - TOTAL_BORDER, W, ow);
+    ctx.fillRect(0, TOP - TOTAL_BORDER, ow, BOT - (TOP - TOTAL_BORDER));
+    ctx.fillRect(W - ow, TOP - TOTAL_BORDER, ow, BOT - (TOP - TOTAL_BORDER));
+    // Small repeating triangles
+    ctx.fillStyle = C.laki;
+    const step = 12;
+    for (let x = 0; x < W; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x + step / 2, TOP - TOTAL_BORDER + 2);
+      ctx.lineTo(x + step, TOP - TOTAL_BORDER + ow - 2);
+      ctx.lineTo(x, TOP - TOTAL_BORDER + ow - 2);
+      ctx.fill();
+    }
+  },
+
+  drawMainBorder(ctx) {
+    const offset = OUTER_BORDER_W;
+    const mw = MAIN_BORDER_W;
+    ctx.fillStyle = C.lakiD;
+    ctx.fillRect(offset, TOP - TOTAL_BORDER + offset, W - 2 * offset, mw);
+    ctx.fillRect(offset, TOP - TOTAL_BORDER + offset, mw, BOT - (TOP - TOTAL_BORDER + offset));
+    ctx.fillRect(W - offset - mw, TOP - TOTAL_BORDER + offset, mw, BOT - (TOP - TOTAL_BORDER + offset));
+    this.drawBorderVine(ctx, 'top');
+    this.drawBorderVine(ctx, 'left');
+    this.drawBorderVine(ctx, 'right');
+  },
+
+  drawInnerBorder(ctx) {
+    const offset = OUTER_BORDER_W + MAIN_BORDER_W;
+    const iw = INNER_BORDER_W;
+    ctx.fillStyle = C.sormei;
+    ctx.fillRect(offset, TOP - iw, W - 2 * offset, iw);
+    ctx.fillRect(offset, TOP - iw, iw, BOT - TOP + iw);
+    ctx.fillRect(W - offset - iw, TOP - iw, iw, BOT - TOP + iw);
+    // Small rosettes
+    const step = 18;
+    for (let x = LEFT; x < RIGHT; x += step) {
+      rosetta(x, TOP - iw / 2, 3, 4, C.nokhodi, C.gold);
+    }
+  },
+
+  drawBorderVine(ctx, side) {
+    const mw = MAIN_BORDER_W;
+    const offset = OUTER_BORDER_W;
+    let startX, startY, length, isHorizontal;
+    
+    if (side === 'top') {
+      startX = offset + mw; startY = TOP - TOTAL_BORDER + offset + mw / 2;
+      length = W - 2 * (offset + mw); isHorizontal = true;
+    } else if (side === 'left') {
+      startX = offset + mw / 2; startY = TOP - TOTAL_BORDER + offset + mw;
+      length = BOT - startY; isHorizontal = false;
+    } else {
+      startX = W - offset - mw / 2; startY = TOP - TOTAL_BORDER + offset + mw;
+      length = BOT - startY; isHorizontal = false;
+    }
+
+    const amplitude = mw * 0.25;
+    const reversalInterval = 55;
+    const elementInterval = 28;
+
+    ctx.save();
+    ctx.strokeStyle = C.olive;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+
+    let dist = 0, lastElemDist = 0;
+    while (dist < length) {
+      const wave = Math.sin(dist / reversalInterval * Math.PI) * amplitude;
+      let px, py;
+      if (isHorizontal) { px = startX + dist; py = startY + wave; }
+      else { px = startX + wave; py = startY + dist; }
+      dist === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+
+      if (dist - lastElemDist >= elementInterval) {
+        const angle = isHorizontal
+          ? Math.cos(dist / reversalInterval * Math.PI) * 0.5
+          : Math.sin(dist / reversalInterval * Math.PI) * 0.5;
+        if (Math.random() < 0.5) {
+          this.drawBorderLeaf(ctx, px, py, angle, 5 + Math.random() * 3);
+        } else {
+          this.drawBorderBlossom(ctx, px, py, 4 + Math.random() * 3);
+        }
+        lastElemDist = dist;
+      }
+      dist += 3;
+    }
+    ctx.stroke();
+    ctx.restore();
+  },
+
+  drawBorderBlossom(ctx, x, y, size) {
+    ctx.save();
+    ctx.translate(x, y);
+    const petals = 4 + Math.floor(Math.random() * 3);
+    ctx.fillStyle = C.ajor;
+    for (let i = 0; i < petals; i++) {
+      const a = (i / petals) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.ellipse(Math.cos(a) * size * 0.4, Math.sin(a) * size * 0.4,
+                  size * 0.35, size * 0.18, a, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = C.gold;
+    ctx.beginPath(); ctx.arc(0, 0, size * 0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  },
+
+  drawBorderLeaf(ctx, x, y, angle, size) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.fillStyle = C.olive;
+    ctx.beginPath();
+    ctx.moveTo(0, -size);
+    ctx.quadraticCurveTo(size * 0.6, 0, 0, size);
+    ctx.quadraticCurveTo(-size * 0.6, 0, 0, -size);
+    ctx.fill();
+    ctx.restore();
+  },
+
+  drawGuardStripes(ctx) {
+    ctx.strokeStyle = C.nokhodi;
+    ctx.lineWidth = 1.5;
+    const outerInner = OUTER_BORDER_W;
+    ctx.strokeRect(outerInner - 0.5, TOP - TOTAL_BORDER + outerInner - 0.5,
+                   W - 2 * outerInner + 1, BOT - (TOP - TOTAL_BORDER + outerInner) + 1);
+    const mainInner = OUTER_BORDER_W + MAIN_BORDER_W;
+    ctx.strokeRect(mainInner - 0.5, TOP - INNER_BORDER_W - 0.5,
+                   W - 2 * mainInner + 1, BOT - TOP + INNER_BORDER_W + 1);
+    ctx.strokeStyle = C.gold;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(0.5, TOP - TOTAL_BORDER + 0.5, W - 1, BOT - (TOP - TOTAL_BORDER) - 1);
+  }
 };
 
 /* ---------- چیدمان گل‌ها ---------- */
@@ -1075,36 +1519,14 @@ function render(t){
   ctx.save();
   if(shake>0) ctx.translate((Math.random()-.5)*shake, (Math.random()-.5)*shake);
 
-  // زمینه بیرون فرش
-  ctx.fillStyle = '#141017';
-  ctx.fillRect(-10,-10,W+20,H+20);
+  // Pre-rendered carpet background
+  ctx.drawImage(BackgroundRenderer.getBuffer(), 0, 0);
 
-  // ریشه و گلیم بالا/پایین
+  // Fringe and kilim (dynamic edges)
   drawFringe(2, 1);
   drawKilim(FRINGE_H);
   drawKilim(BOT);
   drawFringe(BOT+KILIM_H+4, 1);
-
-  // متن کرم با بافت ریز
-  ctx.fillStyle = C.cream;
-  ctx.fillRect(LEFT, TOP, FW, BOT-TOP);
-  ctx.globalAlpha=.05; ctx.fillStyle=C.laki;
-  for(let yy=TOP;yy<BOT;yy+=6) ctx.fillRect(LEFT, yy, FW, 1);
-  ctx.globalAlpha=1;
-  // پیچک‌های محو زمینه‌ی متن
-  ctx.globalAlpha=.10; ctx.strokeStyle=C.ajor; ctx.lineWidth=1.5;
-  for(let i=0;i<7;i++){
-    const gx = LEFT+40+i*(FW-80)/6;
-    ctx.beginPath();
-    for(let yy=TOP+10; yy<BOT-10; yy+=4){
-      const xx = gx + Math.sin(yy*.03+i*2)*18;
-      yy===TOP+10? ctx.moveTo(xx,yy):ctx.lineTo(xx,yy);
-    }
-    ctx.stroke();
-  }
-  ctx.globalAlpha=1;
-
-  drawBorderFrame();
   for(let i=0;i<lachak.length;i++) drawLachakShape(lachak[i], i);
 
   for(const f of flowers) if(f.hp>0) drawFlower(f, t);
@@ -1248,6 +1670,9 @@ function loop(t){
         } else {
           level = LevelManager.currentLevel;
           flowers = LevelManager.buildFlowersForLevel(LevelManager.currentLevel);
+          if (BackgroundRenderer.needsRegeneration(LevelManager.currentLevel)) {
+            BackgroundRenderer.regenerate(LevelManager.currentLevel);
+          }
           // Fallback: if LevelManager returns empty, use old buildFlowers
           if (!flowers || flowers.length === 0) {
             buildFlowers();
@@ -1341,6 +1766,10 @@ function startGame(){
   paddle.w = paddle.baseW; paddle.wideT=0;
   LevelManager.init();
   LevelManager.reset();
+  BackgroundRenderer.init();
+  if (BackgroundRenderer.needsRegeneration(1)) {
+    BackgroundRenderer.regenerate(1);
+  }
   flowers = LevelManager.buildFlowersForLevel(1);
   // Fallback: if LevelManager returns empty array, use old buildFlowers
   if (!flowers || flowers.length === 0) {
@@ -1373,6 +1802,9 @@ addEventListener('resize', fit); fit();
 
 buildFlowers();          // فرش کامل در صفحه‌ی شروع دیده شود (menu display only)
 resetBall();
+
+BackgroundRenderer.init();
+BackgroundRenderer.regenerate(1);
 
 // Display high score on initial menu screen
 function updateMenuHighScore(){
