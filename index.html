@@ -741,7 +741,25 @@ function lachakPath(L, R, scallops){
   ctx.closePath();
 }
 
-function drawLachakShape(L, i){ // لچک: کنجِ کنگره‌دار داخل متن
+function shadeColor(hex, f){ // روشن/تیره‌کردن رنگ hex با ضریب f
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.min(255, Math.round(((n>>16)&255)*f));
+  const g = Math.min(255, Math.round(((n>>8)&255)*f));
+  const b = Math.min(255, Math.round((n&255)*f));
+  return 'rgb('+r+','+g+','+b+')';
+}
+
+function leafAt(x, y, ang, len){ // برگک ریز اسلیمی
+  ctx.save(); ctx.translate(x,y); ctx.rotate(ang);
+  ctx.beginPath();
+  ctx.moveTo(0,-len);
+  ctx.quadraticCurveTo(len*.7,-len*.15, 0,len);
+  ctx.quadraticCurveTo(-len*.7,-len*.15, 0,-len);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawLachakShape(L, i){ // لچک: ربع‌ترنجِ کنگره‌دار با اسلیمی و زنجیره‌ی غنچه
   const [a0,a1] = lachakAngles(L);
   const mid = (a0+a1)/2;
   ctx.save();
@@ -749,35 +767,91 @@ function drawLachakShape(L, i){ // لچک: کنجِ کنگره‌دار داخل
   ctx.rect(LEFT, TOP, FW, BOT-TOP);  // هرگز از متن بیرون نزند
   ctx.clip();
 
-  // بدنه‌ی لچک با لبه‌ی زنجیره‌ای
+  // زنجیره‌ی غنچه‌های ریز بیرون لبه — یک‌درمیان گل و نقطه
+  for(let k=0;k<=12;k++){
+    const a = a0 + (a1-a0)*k/12;
+    const gx = L.cx+Math.cos(a)*(L.r+10), gy = L.cy+Math.sin(a)*(L.r+10);
+    if(k%3===0){
+      rosetta(gx, gy, 4.5, 6, C.nokhodi, C.ajor);
+    } else {
+      ctx.fillStyle = C.gold;
+      ctx.beginPath(); ctx.arc(gx, gy, 1.9, 0, 2*Math.PI); ctx.fill();
+    }
+  }
+
+  // بدنه‌ی لچک با لبه‌ی زنجیره‌ای + خطوط دوتایی
   lachakPath(L, L.r, 7);
   ctx.fillStyle = C.lachakBody; ctx.fill();
   ctx.strokeStyle = C.sormei; ctx.lineWidth = 2.5; ctx.stroke();
   lachakPath(L, L.r+4, 7);
   ctx.strokeStyle = C.nokhodi; ctx.lineWidth = 1.2; ctx.stroke();
+  lachakPath(L, L.r-6, 7);
+  ctx.strokeStyle = shadeColor(C.lachakBody, 1.45); ctx.lineWidth = 1; ctx.stroke();
 
-  // نوار داخلی نخودی
-  lachakPath(L, L.r*.66, 7);
-  ctx.strokeStyle = C.nokhodi; ctx.lineWidth = 1.5; ctx.stroke();
-
-  // پیچک‌های ظریف داخل لچک
-  ctx.strokeStyle = C.gold; ctx.lineWidth = 1.1; ctx.globalAlpha=.8;
-  for(let k=0;k<3;k++){
-    const a = a0 + (a1-a0)*(k+1)/4;
-    ctx.beginPath();
-    ctx.moveTo(L.cx+Math.cos(a)*L.r*.2, L.cy+Math.sin(a)*L.r*.2);
-    ctx.quadraticCurveTo(
-      L.cx+Math.cos(a+.18)*L.r*.5, L.cy+Math.sin(a+.18)*L.r*.5,
-      L.cx+Math.cos(a)*L.r*.8, L.cy+Math.sin(a)*L.r*.8);
-    ctx.stroke();
+  // حلقه‌ی گل و برگ روی بدنه — گل‌های ریز یک‌درمیان با برگک
+  const NR = 4;
+  for(let k=0;k<NR;k++){
+    const a = a0 + (a1-a0)*(k+.5)/NR;
+    rosetta(L.cx+Math.cos(a)*L.r*.86, L.cy+Math.sin(a)*L.r*.86, 6, 6, C.creamD, C.ajor);
   }
+  ctx.fillStyle = C.olive;
+  for(let k=1;k<NR;k++){
+    const a = a0 + (a1-a0)*k/NR;
+    leafAt(L.cx+Math.cos(a)*L.r*.87, L.cy+Math.sin(a)*L.r*.87, a+Math.PI/2, 5.5);
+  }
+
+  // لایه‌ی میانی: کنگره‌ی ریزتر و تیره‌تر
+  lachakPath(L, L.r*.72, 11);
+  ctx.fillStyle = shadeColor(C.lachakBody, .78); ctx.fill();
+  ctx.strokeStyle = C.gold; ctx.lineWidth = 1.2; ctx.stroke();
+  lachakPath(L, L.r*.72-4, 11);
+  ctx.strokeStyle = C.nokhodi; ctx.lineWidth = .9; ctx.globalAlpha=.75; ctx.stroke();
   ctx.globalAlpha=1;
 
-  // یک بوته روی نیمساز کنج + دو گل ریز
-  const bx=L.cx+Math.cos(mid)*L.r*.52, by=L.cy+Math.sin(mid)*L.r*.52;
-  rosetta(bx, by, 11, 8, C.nokhodi, C.ajor);
-  rosetta(L.cx+Math.cos(a0+(a1-a0)*.2)*L.r*.6, L.cy+Math.sin(a0+(a1-a0)*.2)*L.r*.6, 6, 6, C.creamD, C.olive);
-  rosetta(L.cx+Math.cos(a0+(a1-a0)*.8)*L.r*.6, L.cy+Math.sin(a0+(a1-a0)*.8)*L.r*.6, 6, 6, C.creamD, C.olive);
+  // اسلیمی‌های فنری لایه‌ی میانی — ساقه‌ی مارپیچ با غنچه‌ی سر
+  ctx.strokeStyle = C.gold; ctx.lineWidth = 1.1;
+  for(let k=0;k<3;k++){
+    const a = a0 + (a1-a0)*(k+1)/4;
+    const r1 = L.r*.44, r2 = L.r*.66;
+    ctx.beginPath();
+    ctx.moveTo(L.cx+Math.cos(a)*r1, L.cy+Math.sin(a)*r1);
+    ctx.bezierCurveTo(
+      L.cx+Math.cos(a-.14)*L.r*.52, L.cy+Math.sin(a-.14)*L.r*.52,
+      L.cx+Math.cos(a+.16)*L.r*.6,  L.cy+Math.sin(a+.16)*L.r*.6,
+      L.cx+Math.cos(a)*r2, L.cy+Math.sin(a)*r2);
+    ctx.stroke();
+    ctx.fillStyle = C.nokhodi;
+    ctx.beginPath();
+    ctx.arc(L.cx+Math.cos(a)*r2, L.cy+Math.sin(a)*r2, 2.2, 0, 2*Math.PI); ctx.fill();
+  }
+
+  // هسته‌ی مرکزی: ربع‌ستاره — پژواک ترنج میانی
+  lobedPath(L.cx, L.cy, L.r*.46, 8, .12);
+  ctx.fillStyle = C.toranjOuter; ctx.fill();
+  ctx.strokeStyle = C.nokhodi; ctx.lineWidth = 1.3; ctx.stroke();
+  lobedPath(L.cx, L.cy, L.r*.33, 4, .3);
+  ctx.fillStyle = C.ajor; ctx.fill();
+  ctx.strokeStyle = C.cream; ctx.lineWidth = 1; ctx.stroke();
+  rosetta(L.cx, L.cy, L.r*.17, 8, C.cream, C.gold);
+
+  // گل شاه‌پسندِ نیمساز + دو گل همراه روی حلقه‌ی گل و برگ
+  const bx=L.cx+Math.cos(mid)*L.r*.6, by=L.cy+Math.sin(mid)*L.r*.6;
+  rosetta(bx, by, 9.5, 8, C.nokhodi, C.ajor);
+  rosetta(L.cx+Math.cos(a0+(a1-a0)*.16)*L.r*.58, L.cy+Math.sin(a0+(a1-a0)*.16)*L.r*.58, 5.5, 6, C.creamD, C.olive);
+  rosetta(L.cx+Math.cos(a0+(a1-a0)*.84)*L.r*.58, L.cy+Math.sin(a0+(a1-a0)*.84)*L.r*.58, 5.5, 6, C.creamD, C.olive);
+
+  // آویز سرلچک: لوزی کوچک روی نیمساز، آویخته به لبه
+  const hx = L.cx+Math.cos(mid)*(L.r+22), hy = L.cy+Math.sin(mid)*(L.r+22);
+  ctx.strokeStyle = C.gold; ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(L.cx+Math.cos(mid)*(L.r+4), L.cy+Math.sin(mid)*(L.r+4));
+  ctx.lineTo(hx, hy);
+  ctx.stroke();
+  lobedPath(hx, hy, 8, 4, .3);
+  ctx.fillStyle = C.toranjOuter; ctx.fill();
+  ctx.strokeStyle = C.gold; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = C.cream;
+  ctx.beginPath(); ctx.arc(hx, hy, 2.2, 0, 2*Math.PI); ctx.fill();
 
   ctx.restore();
 }
@@ -933,24 +1007,55 @@ function drawPaddle(){
 }
 
 /* ---------- HUD ---------- */
+function cartouche(cx, cy, w, h){ // کتیبه‌ی حاشیه — قاب خوانای متن روی هر تم
+  ctx.fillStyle = C.sormei; ctx.globalAlpha = .92;
+  ctx.beginPath();
+  ctx.roundRect(cx-w/2, cy-h/2, w, h, h/2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = C.gold; ctx.lineWidth = 1.2; ctx.stroke();
+  // نقطه‌های دو سر کتیبه
+  ctx.fillStyle = C.gold;
+  ctx.beginPath(); ctx.arc(cx-w/2-5, cy, 1.8, 0, 2*Math.PI); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx+w/2+5, cy, 1.8, 0, 2*Math.PI); ctx.fill();
+}
+
 function drawHUD(){
-  ctx.fillStyle=C.hud;
-  ctx.font="bold 15px 'Vazirmatn', Tahoma, Arial";
-  ctx.textAlign='right'; ctx.textBaseline='middle';
-  ctx.fillText('امتیاز  ' + faDigits(score), W-BORDER-10, TOP-BORDER/2);
-  // مرحله در میانه
-  ctx.textAlign='center';
-  ctx.fillText('مرحله ' + faDigits(level) + ' از ' + faDigits(LevelManager.totalLevels), W/2, TOP-BORDER/2);
-  // جان‌ها: دسته‌ریشه در پایین
-  ctx.textAlign='left';
-  ctx.fillText('جان', LEFT+8, TOP-BORDER/2);
+  const cy = TOP-BORDER/2;
+  const EDGE = 70;   // فاصله از لبه تا زیر دکمه‌های گوشه نرود
+  ctx.font = "bold 14px 'Vazirmatn', Tahoma, Arial";
+  ctx.textBaseline = 'middle';
+
+  // امتیاز — کتیبه‌ی سمت راست
+  const scoreTxt = 'امتیاز ' + faDigits(score);
+  let w = ctx.measureText(scoreTxt).width + 26;
+  let cx = W - EDGE - w/2;
+  cartouche(cx, cy, w, 23);
+  ctx.fillStyle = C.nokhodi; ctx.textAlign = 'center';
+  ctx.fillText(scoreTxt, cx, cy+1);
+
+  // مرحله — کتیبه‌ی میانی
+  const lvlTxt = 'مرحله ' + faDigits(level) + ' از ' + faDigits(LevelManager.totalLevels);
+  w = ctx.measureText(lvlTxt).width + 26;
+  cartouche(W/2, cy, w, 23);
+  ctx.fillStyle = C.nokhodi;
+  ctx.fillText(lvlTxt, W/2, cy+1);
+
+  // جان — کتیبه‌ی سمت چپ: واژه‌ی «جان» + دسته‌ریشه به‌ازای هر جان
+  const lifeTxt = 'جان';
+  const tw = ctx.measureText(lifeTxt).width;
+  w = tw + Math.max(lives,1)*16 + 36;
+  cx = EDGE + w/2;
+  cartouche(cx, cy, w, 23);
+  ctx.fillStyle = C.nokhodi; ctx.textAlign = 'right';
+  ctx.fillText(lifeTxt, cx+w/2-12, cy+1);
+  ctx.strokeStyle = C.nokhodi; ctx.lineWidth = 2;
   for(let i=0;i<lives;i++){
-    const lx = LEFT+48+i*20;
-    ctx.strokeStyle=C.hud; ctx.lineWidth=2;
+    const lx = cx+w/2-12-tw-16 - i*16;
     for(let k=-1;k<=1;k++){
       ctx.beginPath();
-      ctx.moveTo(lx+k*4, TOP-BORDER/2-6);
-      ctx.lineTo(lx+k*5, TOP-BORDER/2+7);
+      ctx.moveTo(lx+k*4, cy-6);
+      ctx.lineTo(lx+k*5, cy+7);
       ctx.stroke();
     }
   }
