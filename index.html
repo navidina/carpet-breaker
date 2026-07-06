@@ -470,7 +470,7 @@ let mouseX = W/2;
 
 const LEVEL_CLEAR_BONUS = 100;
 
-const paddle = { w:118, baseW:118, h:16, x:W/2-59, y:BOT-46, wideT:0 };
+const paddle = { w:118, baseW:118, h:16, x:W/2-59, y:BOT-46, wideT:0, squashT:0 };
 let balls = [];
 let drops = [];      // بته‌جقه‌های در حال سقوط
 let sparks = [];     // ذرات
@@ -1097,6 +1097,11 @@ function drawPendant(p, flip){ // سرترنج
 function drawFlower(f, t){
   const wob = Math.sin(t*.001 + f.wob)*.05;
   ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot + wob);
+  if(f.hitT>0){ // تپش پس از ضربه‌ی نیمه‌کاره
+    const sc = 1 + f.hitT*.22;
+    ctx.scale(sc, sc);
+    ctx.rotate(f.hitT*.14);
+  }
   if(f.kind==='shah'){
     const hurt = f.hp < f.max;
     // گل شاه‌عباسی: پرهای بزرگ
@@ -1163,6 +1168,13 @@ function drawBoteh(d, t){
 /* ---------- راکت: شانه‌ی گلیم‌باف ---------- */
 function drawPaddle(){
   const {x,y,w,h}=paddle;
+  ctx.save();
+  if(paddle.squashT>0){ // له‌شدن لحظه‌ای پس از برخورد توپ
+    const sq = paddle.squashT/150;
+    ctx.translate(x+w/2, y+h);
+    ctx.scale(1+.07*sq, 1-.2*sq);
+    ctx.translate(-(x+w/2), -(y+h));
+  }
   ctx.fillStyle=C.sormei;
   ctx.fillRect(x-2,y-2,w+4,h+4);
   ctx.fillStyle=C.nokhodi;
@@ -1180,6 +1192,7 @@ function drawPaddle(){
   for(let px=x+3;px<x+w;px+=7){
     ctx.beginPath(); ctx.moveTo(px,y+h); ctx.lineTo(px+1,y+h+6); ctx.stroke();
   }
+  ctx.restore();
 }
 
 /* ---------- HUD ---------- */
@@ -1237,12 +1250,30 @@ function drawHUD(){
   }
 }
 
-/* ---------- ذرات ---------- */
-function burst(x,y,color,n=10){
+/* ---------- ذرات و افکت‌های برخورد ---------- */
+const MAX_SPARKS = 340;
+function pushSpark(s){ if(sparks.length < MAX_SPARKS) sparks.push(s); }
+
+function burst(x,y,color,n=10){ // جرقه‌های ستاره‌ای چرخان
   for(let i=0;i<n;i++){
     const a=Math.random()*2*Math.PI, sp=1+Math.random()*3;
-    sparks.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:1,color});
+    pushSpark({type:'spark', x, y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, life:1, color,
+      size:1.6+Math.random()*1.8, rot:Math.random()*Math.PI, vr:(Math.random()-.5)*.4});
   }
+}
+function petalBurst(x,y,color,n=8){ // پرپر شدن گلبرگ‌ها
+  for(let i=0;i<n;i++){
+    const a=(i/n)*2*Math.PI + Math.random()*.6, sp=1.2+Math.random()*2.2;
+    pushSpark({type:'petal', x, y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp-1.4, life:1, color,
+      w:4.5+Math.random()*3, h:2.4+Math.random()*1.5,
+      rot:Math.random()*Math.PI*2, vr:(Math.random()-.5)*.4, sway:Math.random()*Math.PI*2});
+  }
+}
+function ringWave(x,y,color,maxR=32,width=2.5){ // موج حلقه‌ای برخورد
+  pushSpark({type:'ring', x, y, life:1, color, maxR, width});
+}
+function floatText(x,y,str,color){ // متن شناور امتیاز
+  pushSpark({type:'text', x, y, vy:-.9, life:1, color, str});
 }
 
 /* ================= صدا: طنین سازهای ایرانی (سنتزشده) ================= */
@@ -1363,17 +1394,18 @@ function update(dt, t){
   for(const b of balls){
     if(b.stuck){ b.x = paddle.x+paddle.w/2; b.y = paddle.y-10; continue; }
     b.x += b.vx; b.y += b.vy;
+    pushSpark({type:'trail', x:b.x, y:b.y, life:.5});
 
     // دیواره‌ها (حاشیه خارجی)
-    if(b.x < LEFT+b.r){ b.x=LEFT+b.r; b.vx=Math.abs(b.vx); Sound.daf({gain:.2}); }
-    if(b.x > RIGHT-b.r){ b.x=RIGHT-b.r; b.vx=-Math.abs(b.vx); Sound.daf({gain:.2}); }
-    if(b.y < TOP+b.r){ b.y=TOP+b.r; b.vy=Math.abs(b.vy); Sound.daf({gain:.2}); }
+    if(b.x < LEFT+b.r){ b.x=LEFT+b.r; b.vx=Math.abs(b.vx); ringWave(LEFT+2, b.y, C.gold, 20, 2); burst(LEFT+4, b.y, C.gold, 3); Sound.daf({gain:.2}); }
+    if(b.x > RIGHT-b.r){ b.x=RIGHT-b.r; b.vx=-Math.abs(b.vx); ringWave(RIGHT-2, b.y, C.gold, 20, 2); burst(RIGHT-4, b.y, C.gold, 3); Sound.daf({gain:.2}); }
+    if(b.y < TOP+b.r){ b.y=TOP+b.r; b.vy=Math.abs(b.vy); ringWave(b.x, TOP+2, C.gold, 20, 2); burst(b.x, TOP+4, C.gold, 3); Sound.daf({gain:.2}); }
 
     // ترنج / سرترنج / لچک
-    if(circleBounce(b, toranj.x, toranj.y, toranj.r)){ burst(b.x,b.y,C.gold,4); Sound.daf({gain:.32,ring:true}); }
-    if(circleBounce(b, pendUp.x, pendUp.y, pendUp.r+6)) Sound.daf({gain:.3,ring:true});
-    if(circleBounce(b, pendDn.x, pendDn.y, pendDn.r+6)) Sound.daf({gain:.3,ring:true});
-    for(const L of lachak) if(circleBounce(b, L.cx, L.cy, L.r)) Sound.daf({gain:.28,ring:true});
+    if(circleBounce(b, toranj.x, toranj.y, toranj.r)){ ringWave(b.x, b.y, C.gold, 34, 2.5); burst(b.x, b.y, C.gold, 6); Sound.daf({gain:.32,ring:true}); }
+    if(circleBounce(b, pendUp.x, pendUp.y, pendUp.r+6)){ ringWave(b.x, b.y, C.gold, 24, 2); burst(b.x, b.y, C.nokhodi, 4); Sound.daf({gain:.3,ring:true}); }
+    if(circleBounce(b, pendDn.x, pendDn.y, pendDn.r+6)){ ringWave(b.x, b.y, C.gold, 24, 2); burst(b.x, b.y, C.nokhodi, 4); Sound.daf({gain:.3,ring:true}); }
+    for(const L of lachak) if(circleBounce(b, L.cx, L.cy, L.r)){ ringWave(b.x, b.y, C.nokhodi, 26, 2); burst(b.x, b.y, C.gold, 4); Sound.daf({gain:.28,ring:true}); }
 
     // راکت
     if(b.vy>0 && b.y+b.r>=paddle.y && b.y+b.r<=paddle.y+paddle.h+10 &&
@@ -1383,6 +1415,9 @@ function update(dt, t){
       const ang = -Math.PI/2 + hit*1.05;
       b.vx = Math.cos(ang)*sp; b.vy = Math.sin(ang)*sp;
       b.y = paddle.y - b.r - 1;
+      paddle.squashT = 150;
+      ringWave(b.x, paddle.y, C.gold, 22, 2);
+      burst(b.x, paddle.y-2, C.nokhodi, 4);
       ScoreSystem.onPaddleBounce();
       Sound.tombak({gain:.5});
     }
@@ -1396,22 +1431,35 @@ function update(dt, t){
         const dot=(b.vx*nx+b.vy*ny)/d;
         if(dot<0){ b.vx-=2*dot*nx/d; b.vy-=2*dot*ny/d; }
         if(f.hp<=0){
-          ScoreSystem.onFlowerDestroyed(f, {x:f.x, y:f.y});
-          burst(f.x,f.y, f.kind==='shah'?C.shah:(f.kind==='barg'?C.barg:C.khatai), 14);
-          shake = 4;
+          const pts = ScoreSystem.onFlowerDestroyed(f, {x:f.x, y:f.y});
+          const fc = f.kind==='shah'?C.shah:(f.kind==='barg'?C.barg:C.khatai);
+          petalBurst(f.x, f.y, fc, f.max===2? 11 : 8);
+          burst(f.x, f.y, C.gold, 6);
+          ringWave(f.x, f.y, C.nokhodi, f.max===2? 44 : 32, 2.5);
+          floatText(f.x, f.y-14, '+'+faDigits(pts), C.gold);
+          shake = f.max===2? 6 : 4;
           const note = SCALE[Math.min(ScoreSystem.getCombo()-1, SCALE.length-1)];
           Sound.pluck(note, {dur: f.max===2?.6:.42, gain:.34, bright: f.max===2?1.3:1, warm:false});
           if(f.max===2) Sound.pluck(note*1.5, {dur:.5, gain:.18, bright:.9}); // پنجم هارمونیک برای شاه‌عباسی
           if(Math.random()<cfg.dropProbability){
             drops.push({x:f.x,y:f.y,vy:1.6,type: Math.random()<.5?'multi':'wide'});
           }
-        } else { burst(b.x,b.y,C.ajor,5); Sound.pluck(SCALE[0]*0.75, {dur:.22, gain:.14, warm:true}); }
+        } else {
+          f.hitT = 1;
+          burst(b.x, b.y, C.ajor, 5);
+          ringWave(b.x, b.y, C.ajor, 18, 2);
+          Sound.pluck(SCALE[0]*0.75, {dur:.22, gain:.14, warm:true});
+        }
         break;
       }
     }
 
     // سقوط به ریشه‌ها
-    if(b.y - b.r > BOT+6) b.dead = true;
+    if(b.y - b.r > BOT+6){
+      b.dead = true;
+      ringWave(b.x, BOT+6, C.laki, 40, 3);
+      petalBurst(b.x, BOT+2, C.cream, 6);
+    }
   }
   balls = balls.filter(b=>!b.dead);
   if(balls.length===0 && state===S.PLAY){
@@ -1433,6 +1481,8 @@ function update(dt, t){
     if(d.y>paddle.y-6 && d.y<paddle.y+paddle.h+14 && d.x>paddle.x-14 && d.x<paddle.x+paddle.w+14){
       d.done=true; score+=15;
       burst(d.x,d.y,C.gold,12);
+      ringWave(d.x, d.y, C.gold, 30, 2.5);
+      floatText(d.x, d.y-14, '+۱۵', C.gold);
       if(d.type==='wide'){
         paddle.w = Math.min(paddle.baseW*1.6, 200); paddle.wideT = 12000;
         Sound.ney(392, {dur:.55, gain:.3});
@@ -1451,8 +1501,20 @@ function update(dt, t){
   }
   drops = drops.filter(d=>!d.done);
 
-  for(const s of sparks){ s.x+=s.vx; s.y+=s.vy; s.vy+=.06; s.life-=.03; }
+  for(const s of sparks){
+    if(s.type==='ring'){ s.life-=.05; }
+    else if(s.type==='text'){ s.y+=s.vy; s.life-=.02; }
+    else if(s.type==='trail'){ s.life-=.11; }
+    else if(s.type==='petal'){
+      s.sway+=.12; s.x+=s.vx+Math.sin(s.sway)*.5; s.y+=s.vy;
+      s.vy=Math.min(s.vy+.05, 2.2); s.vx*=.985; s.rot+=s.vr; s.life-=.016;
+    }
+    else { s.x+=s.vx; s.y+=s.vy; s.vy+=.06; s.rot+=s.vr; s.life-=.03; }
+  }
   sparks = sparks.filter(s=>s.life>0);
+
+  for(const f of flowers) if(f.hitT) f.hitT = Math.max(0, f.hitT-.07);
+  if(paddle.squashT>0) paddle.squashT = Math.max(0, paddle.squashT-dt);
 
   for(const cd of comboDisplays){ cd.y -= .55; cd.life -= .022; }
   comboDisplays = comboDisplays.filter(cd=>cd.life>0);
@@ -1539,18 +1601,55 @@ function render(t){
   }
 
   for(const s of sparks){
-    ctx.globalAlpha = s.life;
-    ctx.fillStyle = s.color;
-    ctx.fillRect(s.x-2, s.y-2, 4, 4);
+    const a = Math.max(0, Math.min(1, s.life));
+    if(s.type==='ring'){
+      ctx.globalAlpha = a*.9;
+      const rr = s.maxR*(1-s.life)+4;
+      ctx.strokeStyle = s.color; ctx.lineWidth = s.width*s.life+.5;
+      ctx.beginPath(); ctx.arc(s.x, s.y, rr, 0, 2*Math.PI); ctx.stroke();
+    } else if(s.type==='text'){
+      ctx.globalAlpha = a;
+      ctx.fillStyle = s.color;
+      ctx.font = "bold 13px 'Vazirmatn', Tahoma, Arial";
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(s.str, s.x, s.y);
+    } else if(s.type==='trail'){
+      ctx.globalAlpha = a*.35;
+      ctx.fillStyle = '#F6EBD2';
+      ctx.beginPath(); ctx.arc(s.x, s.y, 6.5*s.life, 0, 2*Math.PI); ctx.fill();
+    } else if(s.type==='petal'){
+      ctx.globalAlpha = a;
+      ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot);
+      ctx.fillStyle = s.color;
+      ctx.beginPath(); ctx.ellipse(0, 0, s.w, s.h, 0, 0, 2*Math.PI); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,.22)'; ctx.lineWidth = .7; ctx.stroke();
+      ctx.restore();
+    } else { // spark: ستاره‌ی چهارپر چرخان
+      ctx.globalAlpha = a;
+      ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot);
+      ctx.fillStyle = s.color;
+      const r = s.size*(0.5+s.life*.8);
+      ctx.beginPath();
+      for(let k=0;k<8;k++){
+        const rr = (k%2)? r*.4 : r*1.9;
+        const an = k*Math.PI/4;
+        k===0? ctx.moveTo(Math.cos(an)*rr, Math.sin(an)*rr) : ctx.lineTo(Math.cos(an)*rr, Math.sin(an)*rr);
+      }
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
   }
   ctx.globalAlpha=1;
 
-  // نمایش کمبو
+  // نمایش کمبو — با پرشِ ورود
   for(const cd of comboDisplays){
     ctx.globalAlpha = Math.min(1, cd.life*1.6);
+    const pop = cd.life > .82 ? (cd.life-.82)*40 : 0;
     ctx.fillStyle = C.gold;
-    ctx.font = "bold 15px 'Vazirmatn', Tahoma, Arial";
+    ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.lineWidth = 2.5;
+    ctx.font = "800 " + Math.round(15+pop) + "px 'Vazirmatn', Tahoma, Arial";
     ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.strokeText('×' + faDigits(cd.mult), cd.x, cd.y);
     ctx.fillText('×' + faDigits(cd.mult), cd.x, cd.y);
   }
   ctx.globalAlpha=1;
