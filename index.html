@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="description" content="گل‌چین — بازی فرش‌شکن ایرانی؛ توپ را با شانه‌ی گلیم‌باف نگه دار و گل‌های متن فرش را بچین. پنج مرحله با طرح فرش‌های اصیل ایرانی.">
+<meta name="theme-color" content="#171319">
 <title>گل‌چین — فرش‌شکن ایرانی</title>
 <style>
 
@@ -51,16 +53,10 @@
     touch-action:none;
     cursor:none;
   }
-  #overlay{
-    position:absolute; inset:0; display:flex; flex-direction:column;
-    align-items:center; justify-content:center; gap:14px;
-    background:rgba(23,17,20,.55); backdrop-filter:blur(2px);
-    border-radius:4px; line-height:1.9; text-align:center; padding:24px;
-    transition:opacity .35s;
-  }
-  #overlay.hidden{opacity:0; pointer-events:none}
-  #muteBtn{
-    position:absolute; top:10px; left:10px; z-index:5;
+
+  /* ---------- دکمه‌های کنترلی گوشه ---------- */
+  .corner-btn{
+    position:absolute; top:10px; z-index:5;
     width:36px; height:36px; border-radius:50%;
     background:var(--sormei); color:var(--nokhodi);
     border:1.5px solid var(--nokhodi); font-size:17px;
@@ -68,45 +64,164 @@
     box-shadow:0 3px 10px rgba(0,0,0,.4);
     transition:transform .12s, opacity .12s;
   }
-  #muteBtn:hover{transform:scale(1.08)}
+  .corner-btn:hover{transform:scale(1.08)}
+  .corner-btn:focus-visible{outline:2px dashed var(--nokhodi); outline-offset:3px}
+  #muteBtn{left:10px}
   #muteBtn.off{opacity:.55}
-  #muteBtn:focus-visible{outline:2px dashed var(--nokhodi); outline-offset:3px}
-  #overlay h1{
+  #pauseBtn{right:10px}
+  #pauseBtn.hidden{display:none}
+
+  /* ---------- صفحات (منو، انتخاب مرحله، راهنما، توقف، پایان) ---------- */
+  .screen{
+    position:absolute; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:13px;
+    background:rgba(23,17,20,.62); backdrop-filter:blur(3px);
+    border-radius:4px; line-height:1.9; text-align:center; padding:24px;
+    transition:opacity .3s; z-index:4; overflow-y:auto;
+  }
+  .screen.hidden{opacity:0; pointer-events:none}
+  .screen h1{
     font-size:clamp(30px,6vw,44px); font-weight:800; color:var(--nokhodi);
     text-shadow:0 2px 0 var(--laki-dark), 0 6px 24px rgba(0,0,0,.6);
     letter-spacing:.5px;
   }
-  #overlay .sub{font-size:clamp(14px,2.6vw,17px); color:#e8d9b0cc; max-width:420px}
-  #overlay .btn{
+  .screen h2{
+    font-size:clamp(22px,4.5vw,30px); font-weight:800; color:var(--nokhodi);
+    text-shadow:0 2px 0 var(--laki-dark), 0 5px 18px rgba(0,0,0,.6);
+  }
+  .screen .sub{font-size:clamp(13px,2.6vw,16px); color:#e8d9b0cc; max-width:430px}
+  .record{
+    font-size:14px; font-weight:700; color:#D9A85C;
+    background:rgba(43,36,54,.6); border:1px solid #D9A85C55;
+    border-radius:3px; padding:4px 18px;
+  }
+  .menu-btns{display:flex; flex-direction:column; gap:12px; margin-top:8px; align-items:center}
+  .btn{
     font-family:inherit; font-size:17px; font-weight:700;
     color:var(--cream); background:var(--laki);
     border:2px solid var(--nokhodi); border-radius:2px;
-    padding:11px 42px; cursor:pointer; margin-top:6px;
+    padding:11px 42px; cursor:pointer;
     box-shadow:0 0 0 4px var(--laki), 0 0 0 5px var(--nokhodi), 0 10px 24px rgba(0,0,0,.5);
     transition:transform .12s;
+    min-width:230px;
   }
-  #overlay .btn:hover{transform:translateY(-2px)}
-  #overlay .btn:focus-visible{outline:3px dashed var(--nokhodi); outline-offset:6px}
-  .legend{display:flex; gap:18px; margin-top:10px; font-size:12.5px; color:#d9c99fb0; flex-wrap:wrap; justify-content:center}
+  .btn:hover{transform:translateY(-2px)}
+  .btn:focus-visible{outline:3px dashed var(--nokhodi); outline-offset:6px}
+  .btn-secondary{
+    font-size:15px; padding:8px 30px;
+    background:var(--sormei);
+    box-shadow:0 0 0 4px var(--sormei), 0 0 0 5px var(--nokhodi), 0 8px 18px rgba(0,0,0,.45);
+  }
+  .legend{display:flex; gap:18px; margin-top:4px; font-size:12.5px; color:#d9c99fb0; flex-wrap:wrap; justify-content:center}
   .legend span{display:inline-flex; align-items:center; gap:6px}
   .dot{width:10px;height:10px;border-radius:50%;display:inline-block}
-  @media (prefers-reduced-motion: reduce){ #overlay{transition:none} }
+  .help-lines{
+    font-size:13.5px; color:#e8d9b0d5; max-width:400px; text-align:right;
+    background:rgba(43,36,54,.55); border:1px solid #E9DCB433; border-radius:4px;
+    padding:12px 20px; line-height:2.2;
+  }
+  .help-lines b{color:var(--nokhodi)}
+
+  /* ---------- کارت‌های انتخاب مرحله ---------- */
+  #levelGrid{
+    display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 168px));
+    gap:14px; justify-content:center; width:100%; max-width:560px; margin-top:4px;
+  }
+  .level-card{
+    font-family:inherit; cursor:pointer; border:none; background:none; padding:0;
+    border-radius:4px; overflow:hidden; text-align:center;
+    outline:1.5px solid #E9DCB455; outline-offset:2px;
+    transition:transform .12s;
+    line-height:1.7;
+  }
+  .level-card:hover:not(:disabled){transform:translateY(-3px)}
+  .level-card:focus-visible{outline:2.5px dashed var(--nokhodi); outline-offset:4px}
+  .level-card:disabled{cursor:not-allowed; filter:grayscale(.75) brightness(.6)}
+  .level-card .sw{padding:9px; position:relative}
+  .level-card .sw-f{height:44px; border-radius:2px; display:flex; align-items:center; justify-content:center}
+  .level-card .sw-dot{width:20px; height:20px; border-radius:50%; border:2px solid rgba(255,255,255,.55)}
+  .level-card .meta{
+    background:var(--sormei); color:var(--nokhodi);
+    font-size:12.5px; font-weight:700; padding:6px 4px 7px;
+  }
+  .level-card .meta small{display:block; font-weight:400; font-size:11px; color:#d9c99fb0}
+  .level-card .lock{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-size:22px; text-shadow:0 2px 6px #000;
+  }
+  @media (prefers-reduced-motion: reduce){ .screen{transition:none} }
 </style>
 </head>
 <body>
 <div id="wrap">
   <canvas id="c" width="660" height="920"></canvas>
-  <button id="muteBtn" title="صدا" aria-label="قطع یا وصل صدا">🔊</button>
-  <div id="overlay">
+  <button id="muteBtn" class="corner-btn" title="صدا (M)" aria-label="قطع یا وصل صدا">🔊</button>
+  <button id="pauseBtn" class="corner-btn hidden" title="توقف (P)" aria-label="توقف یا ادامه بازی">⏸</button>
+
+  <!-- منوی اصلی -->
+  <section id="screen-menu" class="screen" aria-label="منوی اصلی">
     <h1>گل‌چین</h1>
-    <div class="sub">فرش‌شکنِ ایرانی — توپ را با شانه‌ی گلیم‌باف نگه دار و گل‌های متنِ فرش را بچین. ترنج و لچک‌ها کمانه می‌دهند؛ اگر توپ به ریشه‌ها برسد، یک جان از دست می‌رود.</div>
-    <div class="legend">
-      <span><span class="dot" style="background:#A93B2C"></span>گل شاه‌عباسی: دو ضربه</span>
-      <span><span class="dot" style="background:#C1703F"></span>گل ختایی: یک ضربه</span>
-      <span><span class="dot" style="background:#5C6B45"></span>بته‌جقه: جایزه</span>
+    <div class="sub">فرش‌شکنِ ایرانی — توپ را با شانه‌ی گلیم‌باف نگه دار و گل‌های متنِ فرش را بچین. پنج مرحله، پنج طرح فرش اصیل.</div>
+    <div class="record" id="menuRecord">رکورد: ۰</div>
+    <div class="menu-btns">
+      <button class="btn" id="btnStart">شروع بافت</button>
+      <button class="btn btn-secondary" id="btnLevels">انتخاب مرحله</button>
+      <button class="btn btn-secondary" id="btnHelp">راهنما</button>
     </div>
-    <button class="btn" id="startBtn">شروع بافت</button>
-  </div>
+  </section>
+
+  <!-- انتخاب مرحله -->
+  <section id="screen-levels" class="screen hidden" aria-label="انتخاب مرحله">
+    <h2>انتخاب مرحله</h2>
+    <div class="sub">هر مرحله، نقشه‌ی یک فرش اصیل ایرانی است. با گذراندن هر مرحله، فرش بعدی باز می‌شود.</div>
+    <div id="levelGrid"></div>
+    <div class="menu-btns">
+      <button class="btn btn-secondary" id="btnLevelsBack">بازگشت</button>
+    </div>
+  </section>
+
+  <!-- راهنما -->
+  <section id="screen-help" class="screen hidden" aria-label="راهنما">
+    <h2>راهنما</h2>
+    <div class="legend">
+      <span><span class="dot" style="background:#A93B2C"></span>گل شاه‌عباسی: دو ضربه — ۲۵ امتیاز</span>
+      <span><span class="dot" style="background:#C1703F"></span>گل ختایی: یک ضربه — ۱۰ امتیاز</span>
+      <span><span class="dot" style="background:#5C6B45"></span>بته‌جقه: جایزه — ۱۵ امتیاز</span>
+    </div>
+    <div class="help-lines">
+      <b>حرکت شانه:</b> ماوس، لمس، یا کلیدهای ← و →<br>
+      <b>رها کردن توپ:</b> کلیک، لمس، یا کلید فاصله<br>
+      <b>توقف / ادامه:</b> کلید P یا Esc یا دکمه‌ی ⏸<br>
+      <b>صدا:</b> کلید M یا دکمه‌ی 🔊<br>
+      <b>کمبو:</b> چیدن پیاپی گل‌ها بدون برخورد توپ به شانه، امتیاز را تا ده برابر می‌کند.<br>
+      <b>ترنج و لچک‌ها</b> کمانه می‌دهند؛ اگر توپ به ریشه‌ها برسد، یک جان از دست می‌رود.
+    </div>
+    <div class="menu-btns">
+      <button class="btn btn-secondary" id="btnHelpBack">بازگشت</button>
+    </div>
+  </section>
+
+  <!-- توقف -->
+  <section id="screen-pause" class="screen hidden" aria-label="توقف بازی">
+    <h2>بازی متوقف شد</h2>
+    <div class="sub" id="pauseInfo"></div>
+    <div class="menu-btns">
+      <button class="btn" id="btnResume">ادامه</button>
+      <button class="btn btn-secondary" id="btnRestart">شروع دوباره‌ی مرحله</button>
+      <button class="btn btn-secondary" id="btnPauseMenu">منوی اصلی</button>
+    </div>
+  </section>
+
+  <!-- پایان (برد / باخت) -->
+  <section id="screen-end" class="screen hidden" aria-label="پایان بازی">
+    <h2 id="endTitle"></h2>
+    <div class="sub" id="endSub"></div>
+    <div class="record" id="endRecord"></div>
+    <div class="menu-btns">
+      <button class="btn" id="btnRetry">تلاش دوباره</button>
+      <button class="btn btn-secondary" id="btnEndMenu">منوی اصلی</button>
+    </div>
+  </section>
 </div>
 
 <script>
@@ -114,19 +229,129 @@
 "use strict";
 const cvs = document.getElementById('c');
 const ctx = cvs.getContext('2d');
-const overlay = document.getElementById('overlay');
-const startBtn = document.getElementById('startBtn');
 
 const W = cvs.width, H = cvs.height;
 
-/* ---------- پالت فرش ---------- */
-const C = {
-  laki:'#8A2B22', lakiD:'#5E1B15', lakiL:'#A93B2C',
-  cream:'#F1E3C4', creamD:'#E2CFA4',
-  sormei:'#2B2436', olive:'#5C6B45', oliveD:'#465236',
-  ajor:'#C1703F', nokhodi:'#E9DCB4', gold:'#D9A85C',
-  ink:'#1d1720'
-};
+/* ================= تم‌های فرش: پنج نقشه‌ی اصیل ================= */
+/* هر تم یک پالت کامل است؛ نقش‌ها ثابت‌اند و رنگ‌ها به‌ازای هر فرش عوض می‌شوند. */
+function makePalette(overrides){
+  const base = {
+    /* نقش‌های پایه */
+    laki:'#8A2B22', lakiD:'#5E1B15', lakiL:'#A93B2C',
+    cream:'#F1E3C4', creamD:'#E2CFA4',
+    sormei:'#2B2436', olive:'#5C6B45', oliveD:'#465236',
+    ajor:'#C1703F', nokhodi:'#E9DCB4', gold:'#D9A85C',
+    ink:'#1d1720',
+    /* متن فرش */
+    field:'#F1E3C4', fieldTint:'#8A2B22', fieldVine:'#C1703F',
+    /* حاشیه و قاب */
+    borderBg:'#5E1B15', borderFlower:'#C1703F', borderFlowerCore:'#E9DCB4',
+    frameLine:'#E9DCB4', frameOuter:'#5C6B45',
+    /* گلیم‌بافت */
+    kilimBase:'#E9DCB4', kilimZig:'#8A2B22', kilimEdge:'#5C6B45',
+    /* لچک و ترنج */
+    lachakBody:'#8A2B22', toranjOuter:'#2B2436', toranjInner:'#8A2B22',
+    /* گل‌های متن (بلاک‌ها) */
+    shah:'#A93B2C', shahHurt:'#C1703F', shahCore:'#2B2436', shahDot:'#D9A85C',
+    khatai:'#C1703F', khataiCore:'#8A2B22',
+    barg:'#5C6B45', bargVein:'#465236',
+    /* متن رابط */
+    hud:'#E9DCB4', hint:'rgba(43,36,54,.85)',
+  };
+  return Object.assign(base, overrides || {});
+}
+
+const THEMES = [
+  {
+    name:'کاشان لاکی',
+    desc:'حاشیه‌ی لاکی، متن کرم و ترنج سرمه‌ای',
+    pal: makePalette({}),
+  },
+  {
+    name:'گنبد سرمه‌ای',
+    desc:'گنبدی آبی بر متن کرم با حاشیه‌ی سرمه‌ای',
+    pal: makePalette({
+      laki:'#2C4270', lakiD:'#1C2A4A', lakiL:'#4A6BA8',
+      cream:'#F2E8D2', creamD:'#E3D5B2',
+      sormei:'#141B30', olive:'#5F6B4A', oliveD:'#49543A',
+      ajor:'#8C5B33', nokhodi:'#E8DEC0', gold:'#C89B55',
+      field:'#F2E8D2', fieldTint:'#2C4270', fieldVine:'#8C5B33',
+      borderBg:'#1C2A4A', borderFlower:'#8C5B33', borderFlowerCore:'#E8DEC0',
+      frameLine:'#E8DEC0', frameOuter:'#C89B55',
+      kilimBase:'#E8DEC0', kilimZig:'#2C4270', kilimEdge:'#8C5B33',
+      lachakBody:'#2C4270', toranjOuter:'#141B30', toranjInner:'#2C4270',
+      shah:'#4A6BA8', shahHurt:'#8C5B33', shahCore:'#141B30', shahDot:'#C89B55',
+      khatai:'#8C5B33', khataiCore:'#2C4270',
+      barg:'#5F6B4A', bargVein:'#49543A',
+      hud:'#E8DEC0', hint:'rgba(20,27,48,.85)',
+    }),
+  },
+  {
+    name:'نائین آبی',
+    desc:'متن لاجوردی با اسلیمی‌های سفید و حاشیه‌ی کرم',
+    pal: makePalette({
+      laki:'#9A7B4F', lakiD:'#5E2B22', lakiL:'#F0E7CE',
+      cream:'#F1E6CC', creamD:'#E2D3AC',
+      sormei:'#3A2620', olive:'#57683F', oliveD:'#42502F',
+      ajor:'#7B3B2E', nokhodi:'#F3EAD3', gold:'#B08D4F',
+      field:'#2F5C86', fieldTint:'#F0E7CE', fieldVine:'#F0E7CE',
+      borderBg:'#EDE0C1', borderFlower:'#7B3B2E', borderFlowerCore:'#F3EAD3',
+      frameLine:'#7B3B2E', frameOuter:'#57683F',
+      kilimBase:'#EDE0C1', kilimZig:'#7B3B2E', kilimEdge:'#57683F',
+      lachakBody:'#9A7B4F', toranjOuter:'#3A2620', toranjInner:'#9A7B4F',
+      shah:'#F0E7CE', shahHurt:'#B08D4F', shahCore:'#3A2620', shahDot:'#7B3B2E',
+      khatai:'#DCCDA4', khataiCore:'#7B3B2E',
+      barg:'#7C8B5E', bargVein:'#57683F',
+      hud:'#5E2B22', hint:'rgba(240,231,206,.92)',
+    }),
+  },
+  {
+    name:'شیخ‌لطف‌الله فیروزه‌ای',
+    desc:'شبکه‌ی ترنجی کرم بر متن سرمه‌ای با حاشیه‌ی فیروزه‌ای',
+    pal: makePalette({
+      laki:'#1F5F6B', lakiD:'#174852', lakiL:'#6FA3C8',
+      cream:'#F0E9D2', creamD:'#DFD4AE',
+      sormei:'#131A33', olive:'#4C6B5A', oliveD:'#3A5346',
+      ajor:'#A45A38', nokhodi:'#EBE2C4', gold:'#CBA85E',
+      field:'#1B2440', fieldTint:'#EBE2C4', fieldVine:'#EBE2C4',
+      borderBg:'#174852', borderFlower:'#A45A38', borderFlowerCore:'#EBE2C4',
+      frameLine:'#EBE2C4', frameOuter:'#CBA85E',
+      kilimBase:'#EBE2C4', kilimZig:'#1F5F6B', kilimEdge:'#A45A38',
+      lachakBody:'#1F5F6B', toranjOuter:'#131A33', toranjInner:'#1F5F6B',
+      shah:'#6FA3C8', shahHurt:'#A45A38', shahCore:'#131A33', shahDot:'#CBA85E',
+      khatai:'#EBE2C4', khataiCore:'#1F5F6B',
+      barg:'#6E8F7C', bargVein:'#4C6B5A',
+      hud:'#EBE2C4', hint:'rgba(235,226,196,.92)',
+    }),
+  },
+  {
+    name:'مشهد زرشکی',
+    desc:'متن زرشکی با گل‌های طلایی و حاشیه‌ی سرمه‌ای',
+    pal: makePalette({
+      laki:'#7E1F2B', lakiD:'#232B4D', lakiL:'#D3A44C',
+      cream:'#F1E3C4', creamD:'#E2CFA4',
+      sormei:'#1A1430', olive:'#4F6B45', oliveD:'#3C5236',
+      ajor:'#BE6E3C', nokhodi:'#EAD9AE', gold:'#D9A85C',
+      field:'#5E1622', fieldTint:'#EAD9AE', fieldVine:'#D9A85C',
+      borderBg:'#232B4D', borderFlower:'#BE6E3C', borderFlowerCore:'#EAD9AE',
+      frameLine:'#EAD9AE', frameOuter:'#D9A85C',
+      kilimBase:'#EAD9AE', kilimZig:'#7E1F2B', kilimEdge:'#4F6B45',
+      lachakBody:'#2C3660', toranjOuter:'#1A1430', toranjInner:'#2C3660',
+      shah:'#D3A44C', shahHurt:'#BE6E3C', shahCore:'#1A1430', shahDot:'#F1E3C4',
+      khatai:'#EAD9AE', khataiCore:'#7E1F2B',
+      barg:'#6C8A5A', bargVein:'#4F6B45',
+      hud:'#EAD9AE', hint:'rgba(234,217,174,.92)',
+    }),
+  },
+];
+
+/* پالت جاری — با هر مرحله عوض می‌شود */
+let C = THEMES[0].pal;
+function applyTheme(levelNum){
+  const t = THEMES[Math.max(1, Math.min(levelNum, THEMES.length)) - 1];
+  C = t.pal;
+  return t;
+}
 
 /* ---------- هندسه‌ی زمین ---------- */
 const FRINGE_H = 26;            // ریشه بالا و پایین
@@ -142,10 +367,13 @@ const S = { MENU:0, READY:1, PLAY:2, OVER:3, WIN:4, PAUSED:5, LEVEL_COMPLETE:6 }
 let state = S.MENU;
 let score = 0, lives = 3, shake = 0;
 let level = 1;
+let levelStartScore = 0;        // برای «شروع دوباره‌ی مرحله»
 let levelCompleteTimer = 0;
 let levelAnnounceTimer = 0;
 let comboDisplays = [];
 let mouseX = W/2;
+
+const LEVEL_CLEAR_BONUS = 100;
 
 const paddle = { w:118, baseW:118, h:16, x:W/2-59, y:BOT-46, wideT:0 };
 let balls = [];
@@ -165,6 +393,48 @@ const lachak = [
   {cx:LEFT,  cy:BOT, r:78},  {cx:RIGHT, cy:BOT, r:78},
 ];
 
+/* ---------- StorageManager: ذخیره‌ی رکورد و پیشرفت ---------- */
+const StorageManager = {
+  KEY_HIGH: 'golchin_highscore',
+  KEY_UNLOCKED: 'golchin_unlocked',
+  KEY_MUTED: 'golchin_muted',
+  _available: null,
+  isAvailable() {
+    if (this._available !== null) return this._available;
+    try {
+      const k = '__golchin_test__';
+      localStorage.setItem(k, '1');
+      localStorage.removeItem(k);
+      this._available = true;
+    } catch (e) {
+      this._available = false;
+    }
+    return this._available;
+  },
+  _getInt(key, fallback) {
+    if (!this.isAvailable()) return fallback;
+    const v = parseInt(localStorage.getItem(key), 10);
+    return Number.isFinite(v) ? v : fallback;
+  },
+  _set(key, value) {
+    if (!this.isAvailable()) return;
+    try { localStorage.setItem(key, String(value)); } catch (e) { /* حافظه پر است؛ نادیده بگیر */ }
+  },
+  getHighScore() { return Math.max(0, this._getInt(this.KEY_HIGH, 0)); },
+  saveHighScore(s) {
+    if (s > this.getHighScore()) { this._set(this.KEY_HIGH, s); return true; }
+    return false;
+  },
+  getUnlockedLevel() {
+    return Math.max(1, Math.min(this._getInt(this.KEY_UNLOCKED, 1), THEMES.length));
+  },
+  saveUnlockedLevel(l) {
+    if (l > this.getUnlockedLevel()) this._set(this.KEY_UNLOCKED, Math.min(l, THEMES.length));
+  },
+  getMuted() { return this.isAvailable() && localStorage.getItem(this.KEY_MUTED) === '1'; },
+  saveMuted(m) { this._set(this.KEY_MUTED, m ? '1' : '0'); },
+};
+
 /* ---------- LevelManager ---------- */
 const LevelManager = {
   currentLevel: 1,
@@ -172,39 +442,40 @@ const LevelManager = {
   levelConfigs: [],
   init() {
     this.levelConfigs = [];
-    for (let level = 1; level <= this.totalLevels; level++) {
+    for (let lvl = 1; lvl <= this.totalLevels; lvl++) {
       // Speed multiplier: 1.0 + 0.08 * (level - 1), capped at 1.5
-      const speedMultiplier = Math.min(1.0 + 0.08 * (level - 1), 1.5);
+      const speedMultiplier = Math.min(1.0 + 0.08 * (lvl - 1), 1.5);
 
       // Shah-abbasi ratio: ~20% for L1, ~25% for L2, >=40% at L3, +10pp per level, capped at 70%
       let shahRatio;
-      if (level === 1) shahRatio = 0.20;
-      else if (level === 2) shahRatio = 0.25;
-      else shahRatio = Math.min(0.40 + 0.10 * (level - 3), 0.70);
+      if (lvl === 1) shahRatio = 0.20;
+      else if (lvl === 2) shahRatio = 0.25;
+      else shahRatio = Math.min(0.40 + 0.10 * (lvl - 3), 0.70);
 
       // Drop probability: 0.12 base, reduced by 30% for levels >= 4
-      const dropProbability = level >= 4 ? 0.12 * 0.7 : 0.12;
+      const dropProbability = lvl >= 4 ? 0.12 * 0.7 : 0.12;
 
       // Flower counts from design table
       const flowerCounts = [45, 55, 60, 65, 70];
-      const flowerCount = flowerCounts[level - 1];
+      const flowerCount = flowerCounts[lvl - 1];
 
       // Arrangement patterns from design table
       const arrangements = ['grid', 'offset', 'diamond', 'rings', 'honeycomb'];
-      const arrangement = arrangements[level - 1];
+      const arrangement = arrangements[lvl - 1];
 
       this.levelConfigs.push({
-        level: level,
+        level: lvl,
         flowerCount: flowerCount,
         shahRatio: shahRatio,
         arrangement: arrangement,
         speedMultiplier: speedMultiplier,
         dropProbability: dropProbability,
+        theme: THEMES[lvl - 1],
       });
     }
   },
   getConfig(levelNum) {
-    if (!this.levelConfigs.length) return null;
+    if (!this.levelConfigs.length) this.init();
     // Clamp to valid range [1, totalLevels]
     const clamped = Math.max(1, Math.min(levelNum, this.totalLevels));
     return this.levelConfigs[clamped - 1];
@@ -344,66 +615,27 @@ const LevelManager = {
   getLevelDisplayString() { return 'مرحله ' + faDigits(this.currentLevel); },
 };
 
-/* ---------- ScoreSystem ---------- */
+/* ---------- ScoreSystem: کمبو و ضریب امتیاز ---------- */
 const ScoreSystem = {
   combo: 0,
   maxMultiplier: 10,
-  onFlowerDestroyed(flower, position) {},
+  onFlowerDestroyed(flower, position) {
+    this.combo++;
+    const base = flower.max === 2 ? 25 : 10;
+    const pts = this.calculatePoints(base);
+    score += pts;
+    const mult = Math.min(this.combo, this.maxMultiplier);
+    if (mult >= 2 && position) {
+      comboDisplays.push({ x: position.x, y: position.y, mult: mult, life: 1 });
+    }
+    return pts;
+  },
   onPaddleBounce() { this.combo = 0; },
   onBallLost() { this.combo = 0; },
   calculatePoints(basePoints) { return basePoints * Math.min(Math.max(this.combo, 1), this.maxMultiplier); },
   getCombo() { return this.combo; },
   reset() { this.combo = 0; },
 };
-
-/* ---------- PauseController ---------- */
-const PauseController = {
-  previousState: null,
-  pause() {},
-  resume() {},
-  restart() {},
-  isPaused() { return state === S.PAUSED; },
-  handleInput(key) {},
-};
-
-/* ---------- StorageManager ---------- */
-const StorageManager = {
-  STORAGE_KEY: 'golchin_highscore',
-  getHighScore() { return 0; },
-  saveHighScore(score) {},
-  isAvailable() { return false; },
-};
-
-/* ---------- چیدمان گل‌ها ---------- */
-function buildFlowers(){
-  flowers = [];
-  const cols = 9, rows = 12;
-  const cw = FW/cols, chTop = TOP+14, chBot = BOT-120;
-  const ch = (chBot-chTop)/rows;
-  for(let r=0;r<rows;r++){
-    for(let cIdx=0;cIdx<cols;cIdx++){
-      const x = LEFT + cw*(cIdx+.5) + ((r%2)? cw*0.22 : -cw*0.22)*0; 
-      const y = chTop + ch*(r+.5);
-      // فاصله از ترنج و سرترنج‌ها و لچک‌ها
-      if (Math.hypot(x-toranj.x, y-toranj.y) < toranj.r+34) continue;
-      if (Math.hypot(x-pendUp.x, y-pendUp.y) < pendUp.r+30) continue;
-      if (Math.hypot(x-pendDn.x, y-pendDn.y) < pendDn.r+30) continue;
-      let inLachak=false;
-      for(const L of lachak){ if(Math.hypot(x-L.cx,y-L.cy) < L.r+26){inLachak=true;break;} }
-      if(inLachak) continue;
-      // نوع گل: شاه‌عباسی (۲ ضربه) روی حلقه‌ی نزدیک ترنج، ختایی بقیه
-      const dT = Math.hypot(x-toranj.x, y-toranj.y);
-      const shah = dT < toranj.r+120 || (r+cIdx)%7===0;
-      flowers.push({
-        x, y, r:19,
-        hp: shah?2:1, max: shah?2:1,
-        kind: shah?'shah':(  (r*cIdx)%5===0 ? 'barg' : 'khatai'),
-        rot: ((r*13+cIdx*7)%8)*(Math.PI/16),
-        wob: Math.random()*Math.PI*2
-      });
-    }
-  }
-}
 
 /* ---------- توپ ---------- */
 function newBall(x,y,vx,vy){
@@ -413,10 +645,11 @@ function resetBall(){
   balls = [ Object.assign(newBall(paddle.x+paddle.w/2, paddle.y-10, 0, 0), {stuck:true}) ];
 }
 function launch(){
+  const cfg = LevelManager.getConfig(LevelManager.currentLevel);
   for(const b of balls) if(b.stuck){
     b.stuck=false;
     const a = -Math.PI/2 + (Math.random()*.5-.25);
-    const sp = 6.4;
+    const sp = 6.4 * cfg.speedMultiplier;
     b.vx = Math.cos(a)*sp; b.vy = Math.sin(a)*sp;
   }
   state = S.PLAY;
@@ -439,16 +672,16 @@ function drawFringe(y, dir){ // ریشه
 }
 
 function drawKilim(y){ // لور / گلیم‌بافت
-  ctx.fillStyle = C.nokhodi;
+  ctx.fillStyle = C.kilimBase;
   ctx.fillRect(0, y, W, KILIM_H);
-  ctx.strokeStyle = C.laki; ctx.lineWidth = 2;
+  ctx.strokeStyle = C.kilimZig; ctx.lineWidth = 2;
   ctx.beginPath();
   for(let x=0;x<=W;x+=12){
     const yy = y + KILIM_H/2 + ((x/12)%2? -3.5:3.5);
     x===0 ? ctx.moveTo(x,yy) : ctx.lineTo(x,yy);
   }
   ctx.stroke();
-  ctx.strokeStyle = C.olive; ctx.lineWidth=1;
+  ctx.strokeStyle = C.kilimEdge; ctx.lineWidth=1;
   ctx.strokeRect(.5,y+.5,W-1,KILIM_H-1);
 }
 
@@ -467,21 +700,21 @@ function rosetta(x,y,r,petals,c1,c2){ // گل چندپَر ساده
 }
 
 function drawBorderFrame(){ // حاشیه خارجی
-  ctx.fillStyle = C.lakiD;
+  ctx.fillStyle = C.borderBg;
   ctx.fillRect(0, TOP-BORDER, W, BORDER);                    // بالا
   ctx.fillRect(0, TOP-BORDER, BORDER, BOT-(TOP-BORDER));     // چپ
   ctx.fillRect(W-BORDER, TOP-BORDER, BORDER, BOT-(TOP-BORDER)); // راست
   // ردیف گل‌های ریز حاشیه
   const step=34;
-  for(let x=BORDER/2; x<W; x+=step) rosetta(x, TOP-BORDER/2, 9, 6, C.ajor, C.nokhodi);
+  for(let x=BORDER/2; x<W; x+=step) rosetta(x, TOP-BORDER/2, 9, 6, C.borderFlower, C.borderFlowerCore);
   for(let y=TOP-BORDER/2+step; y<BOT; y+=step){
-    rosetta(BORDER/2, y, 9, 6, C.ajor, C.nokhodi);
-    rosetta(W-BORDER/2, y, 9, 6, C.ajor, C.nokhodi);
+    rosetta(BORDER/2, y, 9, 6, C.borderFlower, C.borderFlowerCore);
+    rosetta(W-BORDER/2, y, 9, 6, C.borderFlower, C.borderFlowerCore);
   }
   // خطوط زنجیره
-  ctx.strokeStyle = C.nokhodi; ctx.lineWidth = 1.5;
+  ctx.strokeStyle = C.frameLine; ctx.lineWidth = 1.5;
   ctx.strokeRect(BORDER-3.5, TOP-3.5, W-2*BORDER+7, BOT-TOP+7);
-  ctx.strokeStyle = C.olive;
+  ctx.strokeStyle = C.frameOuter;
   ctx.strokeRect(1.5, TOP-BORDER+1.5, W-3, BOT-TOP+BORDER-3);
 }
 
@@ -516,9 +749,9 @@ function drawLachakShape(L, i){ // لچک: کنجِ کنگره‌دار داخل
   ctx.rect(LEFT, TOP, FW, BOT-TOP);  // هرگز از متن بیرون نزند
   ctx.clip();
 
-  // بدنه‌ی لاکی با لبه‌ی زنجیره‌ای
+  // بدنه‌ی لچک با لبه‌ی زنجیره‌ای
   lachakPath(L, L.r, 7);
-  ctx.fillStyle = C.laki; ctx.fill();
+  ctx.fillStyle = C.lachakBody; ctx.fill();
   ctx.strokeStyle = C.sormei; ctx.lineWidth = 2.5; ctx.stroke();
   lachakPath(L, L.r+4, 7);
   ctx.strokeStyle = C.nokhodi; ctx.lineWidth = 1.2; ctx.stroke();
@@ -562,18 +795,18 @@ function lobedPath(x,y,R,lobes,depth){ // مسیر ترنجی (لبه‌دار)
 function drawToranj(t){
   const {x,y,r} = toranj;
   // ساقه اتصال به سرترنج‌ها
-  ctx.strokeStyle=C.sormei; ctx.lineWidth=4;
+  ctx.strokeStyle=C.toranjOuter; ctx.lineWidth=4;
   ctx.beginPath(); ctx.moveTo(x, pendUp.y); ctx.lineTo(x, y); ctx.lineTo(x, pendDn.y); ctx.stroke();
   ctx.strokeStyle=C.gold; ctx.lineWidth=1.4;
   ctx.beginPath(); ctx.moveTo(x, pendUp.y); ctx.lineTo(x, pendDn.y); ctx.stroke();
 
   // لایه بیرونی لبه‌دار
   lobedPath(x,y,r+8,8,.10);
-  ctx.fillStyle=C.sormei; ctx.fill();
+  ctx.fillStyle=C.toranjOuter; ctx.fill();
   ctx.strokeStyle=C.nokhodi; ctx.lineWidth=1.5; ctx.stroke();
 
   lobedPath(x,y,r-4,8,.12);
-  ctx.fillStyle=C.laki; ctx.fill();
+  ctx.fillStyle=C.toranjInner; ctx.fill();
   ctx.strokeStyle=C.gold; ctx.lineWidth=1.2; ctx.stroke();
 
   // حلقه گل‌های ریز
@@ -584,12 +817,12 @@ function drawToranj(t){
   // ستاره هشت‌پر مرکزی
   ctx.save(); ctx.translate(x,y); ctx.rotate(t*.00018);
   lobedPath(0,0,r*.5,4,.28);
-  ctx.fillStyle=C.sormei; ctx.fill(); ctx.strokeStyle=C.nokhodi; ctx.lineWidth=1.4; ctx.stroke();
+  ctx.fillStyle=C.toranjOuter; ctx.fill(); ctx.strokeStyle=C.nokhodi; ctx.lineWidth=1.4; ctx.stroke();
   ctx.rotate(Math.PI/4);
   lobedPath(0,0,r*.38,4,.3);
   ctx.fillStyle=C.ajor; ctx.fill(); ctx.strokeStyle=C.cream; ctx.stroke();
   ctx.restore();
-  rosetta(x,y,r*.22,8,C.cream,C.laki);
+  rosetta(x,y,r*.22,8,C.cream,C.toranjInner);
 }
 
 function drawPendant(p, flip){ // سرترنج
@@ -604,9 +837,9 @@ function drawPendant(p, flip){ // سرترنج
   ctx.restore();
   // لوزی لبه‌دار
   lobedPath(x,y,r+4,4,.3);
-  ctx.fillStyle=C.sormei; ctx.fill(); ctx.strokeStyle=C.nokhodi; ctx.lineWidth=1.3; ctx.stroke();
+  ctx.fillStyle=C.toranjOuter; ctx.fill(); ctx.strokeStyle=C.nokhodi; ctx.lineWidth=1.3; ctx.stroke();
   lobedPath(x,y,r-4,4,.3);
-  ctx.fillStyle=C.laki; ctx.fill(); ctx.strokeStyle=C.gold; ctx.stroke();
+  ctx.fillStyle=C.toranjInner; ctx.fill(); ctx.strokeStyle=C.gold; ctx.stroke();
   rosetta(x,y,r*.42,6,C.cream,C.ajor);
 }
 
@@ -616,8 +849,8 @@ function drawFlower(f, t){
   ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot + wob);
   if(f.kind==='shah'){
     const hurt = f.hp < f.max;
-    // گل شاه‌عباسی: پرهای بزرگ لاکی
-    ctx.fillStyle = hurt? C.ajor : C.lakiL;
+    // گل شاه‌عباسی: پرهای بزرگ
+    ctx.fillStyle = hurt? C.shahHurt : C.shah;
     for(let i=0;i<8;i++){
       const a=i*Math.PI/4;
       ctx.beginPath();
@@ -631,28 +864,28 @@ function drawFlower(f, t){
       ctx.ellipse(Math.cos(a)*f.r*.6, Math.sin(a)*f.r*.6, f.r*.5, f.r*.24, a, 0, 2*Math.PI);
       ctx.stroke();
     }
-    ctx.fillStyle=C.sormei; ctx.beginPath(); ctx.arc(0,0,f.r*.34,0,2*Math.PI); ctx.fill();
-    ctx.fillStyle= hurt? C.cream : C.gold; ctx.beginPath(); ctx.arc(0,0,f.r*.18,0,2*Math.PI); ctx.fill();
+    ctx.fillStyle=C.shahCore; ctx.beginPath(); ctx.arc(0,0,f.r*.34,0,2*Math.PI); ctx.fill();
+    ctx.fillStyle= hurt? C.cream : C.shahDot; ctx.beginPath(); ctx.arc(0,0,f.r*.18,0,2*Math.PI); ctx.fill();
   } else if(f.kind==='barg'){
     // برگ ختایی
-    ctx.fillStyle=C.olive;
+    ctx.fillStyle=C.barg;
     ctx.beginPath();
     ctx.moveTo(0,-f.r);
     ctx.quadraticCurveTo(f.r*.95,-f.r*.2, 0,f.r);
     ctx.quadraticCurveTo(-f.r*.95,-f.r*.2, 0,-f.r);
     ctx.fill();
-    ctx.strokeStyle=C.oliveD; ctx.lineWidth=1.2;
+    ctx.strokeStyle=C.bargVein; ctx.lineWidth=1.2;
     ctx.beginPath(); ctx.moveTo(0,-f.r*.8); ctx.lineTo(0,f.r*.8); ctx.stroke();
   } else {
     // گل ختایی شش‌پر
-    ctx.fillStyle=C.ajor;
+    ctx.fillStyle=C.khatai;
     for(let i=0;i<6;i++){
       const a=i*Math.PI/3;
       ctx.beginPath();
       ctx.ellipse(Math.cos(a)*f.r*.55, Math.sin(a)*f.r*.55, f.r*.42, f.r*.2, a, 0, 2*Math.PI);
       ctx.fill();
     }
-    ctx.fillStyle=C.laki; ctx.beginPath(); ctx.arc(0,0,f.r*.28,0,2*Math.PI); ctx.fill();
+    ctx.fillStyle=C.khataiCore; ctx.beginPath(); ctx.arc(0,0,f.r*.28,0,2*Math.PI); ctx.fill();
     ctx.fillStyle=C.cream; ctx.beginPath(); ctx.arc(0,0,f.r*.12,0,2*Math.PI); ctx.fill();
   }
   ctx.restore();
@@ -701,16 +934,19 @@ function drawPaddle(){
 
 /* ---------- HUD ---------- */
 function drawHUD(){
-  ctx.fillStyle=C.nokhodi;
+  ctx.fillStyle=C.hud;
   ctx.font="bold 15px 'Vazirmatn', Tahoma, Arial";
   ctx.textAlign='right'; ctx.textBaseline='middle';
   ctx.fillText('امتیاز  ' + faDigits(score), W-BORDER-10, TOP-BORDER/2);
+  // مرحله در میانه
+  ctx.textAlign='center';
+  ctx.fillText('مرحله ' + faDigits(level) + ' از ' + faDigits(LevelManager.totalLevels), W/2, TOP-BORDER/2);
   // جان‌ها: دسته‌ریشه در پایین
   ctx.textAlign='left';
   ctx.fillText('جان', LEFT+8, TOP-BORDER/2);
   for(let i=0;i<lives;i++){
     const lx = LEFT+48+i*20;
-    ctx.strokeStyle=C.nokhodi; ctx.lineWidth=2;
+    ctx.strokeStyle=C.hud; ctx.lineWidth=2;
     for(let k=-1;k<=1;k++){
       ctx.beginPath();
       ctx.moveTo(lx+k*4, TOP-BORDER/2-6);
@@ -812,7 +1048,6 @@ const Sound = (() => {
 })();
 /* گام تقریبی با حال‌وهوای دستگاه شور — برای ملودی امتیازگیری */
 const SCALE = [293.66,311.13,349.23,392.00,415.30,466.16,523.25,587.33,622.25,698.46];
-let combo = 0;
 
 /* ================= فیزیک ================= */
 function circleBounce(b, cx, cy, cr){
@@ -832,6 +1067,10 @@ function circleBounce(b, cx, cy, cr){
 }
 
 function update(dt, t){
+  const cfg = LevelManager.getConfig(LevelManager.currentLevel);
+
+  if(levelAnnounceTimer>0) levelAnnounceTimer = Math.max(0, levelAnnounceTimer-dt);
+
   // راکت دنبال موس
   const target = Math.min(Math.max(mouseX - paddle.w/2, LEFT+2), RIGHT-paddle.w-2);
   paddle.x += (target - paddle.x)*.35;
@@ -859,10 +1098,11 @@ function update(dt, t){
     if(b.vy>0 && b.y+b.r>=paddle.y && b.y+b.r<=paddle.y+paddle.h+10 &&
        b.x>=paddle.x-b.r && b.x<=paddle.x+paddle.w+b.r){
       const hit = (b.x-(paddle.x+paddle.w/2))/(paddle.w/2);
-      const sp = Math.min(Math.hypot(b.vx,b.vy)*1.015, 9.5);
+      const sp = Math.min(Math.hypot(b.vx,b.vy)*1.015, 9.5*cfg.speedMultiplier);
       const ang = -Math.PI/2 + hit*1.05;
       b.vx = Math.cos(ang)*sp; b.vy = Math.sin(ang)*sp;
       b.y = paddle.y - b.r - 1;
+      ScoreSystem.onPaddleBounce();
       Sound.tombak({gain:.5});
     }
 
@@ -875,14 +1115,13 @@ function update(dt, t){
         const dot=(b.vx*nx+b.vy*ny)/d;
         if(dot<0){ b.vx-=2*dot*nx/d; b.vy-=2*dot*ny/d; }
         if(f.hp<=0){
-          score += f.max===2? 25 : 10;
-          burst(f.x,f.y, f.kind==='shah'?C.lakiL:(f.kind==='barg'?C.olive:C.ajor), 14);
+          ScoreSystem.onFlowerDestroyed(f, {x:f.x, y:f.y});
+          burst(f.x,f.y, f.kind==='shah'?C.shah:(f.kind==='barg'?C.barg:C.khatai), 14);
           shake = 4;
-          const note = SCALE[Math.min(combo, SCALE.length-1)];
+          const note = SCALE[Math.min(ScoreSystem.getCombo()-1, SCALE.length-1)];
           Sound.pluck(note, {dur: f.max===2?.6:.42, gain:.34, bright: f.max===2?1.3:1, warm:false});
           if(f.max===2) Sound.pluck(note*1.5, {dur:.5, gain:.18, bright:.9}); // پنجم هارمونیک برای شاه‌عباسی
-          combo++;
-          if(Math.random()<0.12){
+          if(Math.random()<cfg.dropProbability){
             drops.push({x:f.x,y:f.y,vy:1.6,type: Math.random()<.5?'multi':'wide'});
           }
         } else { burst(b.x,b.y,C.ajor,5); Sound.pluck(SCALE[0]*0.75, {dur:.22, gain:.14, warm:true}); }
@@ -897,13 +1136,13 @@ function update(dt, t){
   if(balls.length===0 && state===S.PLAY){
     lives--;
     shake = 8;
-    combo = 0;
+    ScoreSystem.onBallLost();
     Sound.tombak({gain:.4});
     if(!Sound.muted){
       const c=Sound.ensure();
       if(c){ setTimeout(()=>Sound.pluck(196,{dur:.5,gain:.22,warm:true}), 90); }
     }
-    if(lives<=0){ state=S.OVER; showOverlay(); }
+    if(lives<=0){ state=S.OVER; endGame(); }
     else { resetBall(); state=S.READY; }
   }
 
@@ -934,15 +1173,36 @@ function update(dt, t){
   for(const s of sparks){ s.x+=s.vx; s.y+=s.vy; s.vy+=.06; s.life-=.03; }
   sparks = sparks.filter(s=>s.life>0);
 
+  for(const cd of comboDisplays){ cd.y -= .55; cd.life -= .022; }
+  comboDisplays = comboDisplays.filter(cd=>cd.life>0);
+
   if(shake>0) shake = Math.max(0, shake-.5);
 
   if(state===S.PLAY && flowers.every(f=>f.hp<=0)){
-    state = S.LEVEL_COMPLETE;
-    levelCompleteTimer = 2000; // 2 seconds
+    onLevelCleared();
   }
 }
 
+/* ---------- پایان مرحله ---------- */
+function onLevelCleared(){
+  state = S.LEVEL_COMPLETE;
+  levelCompleteTimer = 2200;
+  score += LEVEL_CLEAR_BONUS;
+  StorageManager.saveUnlockedLevel(Math.min(LevelManager.currentLevel+1, LevelManager.totalLevels));
+  StorageManager.saveHighScore(score);
+  // آرپژ کوتاه پایان مرحله
+  [0,2,4,6].forEach((k,i)=> setTimeout(()=>Sound.pluck(SCALE[k],{dur:.4,gain:.2,bright:1.05}), i*80));
+}
+
 /* ================= رندر ================= */
+function roundBanner(cx, cy, w, h){
+  ctx.fillStyle = 'rgba(23,17,20,.78)';
+  ctx.strokeStyle = C.nokhodi; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(cx-w/2, cy-h/2, w, h, 6);
+  ctx.fill(); ctx.stroke();
+}
+
 function render(t){
   ctx.save();
   if(shake>0) ctx.translate((Math.random()-.5)*shake, (Math.random()-.5)*shake);
@@ -957,14 +1217,14 @@ function render(t){
   drawKilim(BOT);
   drawFringe(BOT+KILIM_H+4, 1);
 
-  // متن کرم با بافت ریز
-  ctx.fillStyle = C.cream;
+  // متن فرش با بافت ریز
+  ctx.fillStyle = C.field;
   ctx.fillRect(LEFT, TOP, FW, BOT-TOP);
-  ctx.globalAlpha=.05; ctx.fillStyle=C.laki;
+  ctx.globalAlpha=.05; ctx.fillStyle=C.fieldTint;
   for(let yy=TOP;yy<BOT;yy+=6) ctx.fillRect(LEFT, yy, FW, 1);
   ctx.globalAlpha=1;
   // پیچک‌های محو زمینه‌ی متن
-  ctx.globalAlpha=.10; ctx.strokeStyle=C.ajor; ctx.lineWidth=1.5;
+  ctx.globalAlpha=.10; ctx.strokeStyle=C.fieldVine; ctx.lineWidth=1.5;
   for(let i=0;i<7;i++){
     const gx = LEFT+40+i*(FW-80)/6;
     ctx.beginPath();
@@ -1004,14 +1264,52 @@ function render(t){
   }
   ctx.globalAlpha=1;
 
+  // نمایش کمبو
+  for(const cd of comboDisplays){
+    ctx.globalAlpha = Math.min(1, cd.life*1.6);
+    ctx.fillStyle = C.gold;
+    ctx.font = "bold 15px 'Vazirmatn', Tahoma, Arial";
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('×' + faDigits(cd.mult), cd.x, cd.y);
+  }
+  ctx.globalAlpha=1;
+
   drawHUD();
 
+  ctx.font = "bold 15px 'Vazirmatn', Tahoma, Arial";
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+
   if(state===S.READY){
-    ctx.fillStyle='rgba(43,36,54,.85)';
-    ctx.font="bold 15px 'Vazirmatn', Tahoma, Arial";
-    ctx.textAlign='center';
+    ctx.fillStyle=C.hint;
     ctx.fillText('کلیک یا لمس کن تا توپ رها شود', W/2, BOT-100);
   }
+
+  // اعلان شروع مرحله
+  if((state===S.READY || state===S.PLAY) && levelAnnounceTimer>0){
+    const theme = THEMES[level-1];
+    roundBanner(W/2, toranj.y - toranj.r - 130, 380, 74);
+    ctx.fillStyle=C.nokhodi;
+    ctx.font = "800 21px 'Vazirmatn', Tahoma, Arial";
+    ctx.fillText('مرحله ' + faDigits(level) + ' از ' + faDigits(LevelManager.totalLevels), W/2, toranj.y - toranj.r - 148);
+    ctx.fillStyle=C.gold;
+    ctx.font = "bold 15px 'Vazirmatn', Tahoma, Arial";
+    ctx.fillText('نقشه‌ی ' + theme.name, W/2, toranj.y - toranj.r - 118);
+  }
+
+  // بنر پایان مرحله
+  if(state===S.LEVEL_COMPLETE){
+    roundBanner(W/2, H/2 - 40, 420, 110);
+    ctx.fillStyle=C.nokhodi;
+    ctx.font = "800 24px 'Vazirmatn', Tahoma, Arial";
+    ctx.fillText('مرحله ' + faDigits(level) + ' کامل شد!', W/2, H/2 - 68);
+    ctx.fillStyle=C.gold;
+    ctx.font = "bold 15px 'Vazirmatn', Tahoma, Arial";
+    ctx.fillText('+' + faDigits(LEVEL_CLEAR_BONUS) + ' امتیاز', W/2, H/2 - 38);
+    ctx.fillStyle='#e8d9b0cc';
+    const next = level < LevelManager.totalLevels ? ('فرش بعدی: ' + THEMES[level].name) : 'بافت فرش‌ها به پایان رسید!';
+    ctx.fillText(next, W/2, H/2 - 12);
+  }
+
   ctx.restore();
 }
 
@@ -1020,31 +1318,16 @@ let last = 0;
 function loop(t){
   const dt = Math.min(t-last, 40); last = t;
   if(state===S.PAUSED){
-    // No physics updates during pause — render only
+    // در حالت توقف، فیزیک به‌روز نمی‌شود — فقط رندر
   } else if(state===S.LEVEL_COMPLETE){
-    // Countdown timer for level-complete state
     levelCompleteTimer -= dt;
     if(levelCompleteTimer <= 0){
       levelCompleteTimer = 0;
-      // Advance to next level or win
-      if(typeof LevelManager !== 'undefined' && LevelManager.advanceLevel){
-        if(!LevelManager.advanceLevel()){
-          state = S.WIN;
-          showOverlay();
-        } else {
-          level = LevelManager.currentLevel;
-          flowers = LevelManager.buildFlowersForLevel(LevelManager.currentLevel);
-          // Fallback: if LevelManager returns empty, use old buildFlowers
-          if (!flowers || flowers.length === 0) {
-            buildFlowers();
-          }
-          resetBall();
-          state = S.READY;
-        }
-      } else {
-        // Fallback if LevelManager not yet implemented
+      if(!LevelManager.advanceLevel()){
         state = S.WIN;
-        showOverlay();
+        endGame();
+      } else {
+        startLevel(LevelManager.currentLevel);
       }
     }
   } else if(state===S.PLAY || state===S.READY){
@@ -1052,6 +1335,149 @@ function loop(t){
   }
   render(t);
   requestAnimationFrame(loop);
+}
+
+/* ================= مدیریت صفحات ================= */
+const UI = {
+  screens: {
+    menu:   document.getElementById('screen-menu'),
+    levels: document.getElementById('screen-levels'),
+    help:   document.getElementById('screen-help'),
+    pause:  document.getElementById('screen-pause'),
+    end:    document.getElementById('screen-end'),
+  },
+  show(name){
+    for(const key in this.screens) this.screens[key].classList.toggle('hidden', key !== name);
+    if(name === 'menu') refreshMenu();
+    if(name === 'levels') buildLevelGrid();
+  },
+  hideAll(){
+    for(const key in this.screens) this.screens[key].classList.add('hidden');
+  },
+};
+
+function refreshMenu(){
+  document.getElementById('menuRecord').textContent = 'رکورد: ' + faDigits(StorageManager.getHighScore());
+}
+
+function buildLevelGrid(){
+  const grid = document.getElementById('levelGrid');
+  const unlocked = StorageManager.getUnlockedLevel();
+  grid.innerHTML = '';
+  THEMES.forEach((theme, idx) => {
+    const lvl = idx + 1;
+    const locked = lvl > unlocked;
+    const card = document.createElement('button');
+    card.className = 'level-card';
+    card.type = 'button';
+    card.disabled = locked;
+    card.setAttribute('aria-label', 'مرحله ' + faDigits(lvl) + ' — ' + theme.name + (locked ? ' (قفل)' : ''));
+    const p = theme.pal;
+    card.innerHTML =
+      '<div class="sw" style="background:' + p.borderBg + '">' +
+        '<div class="sw-f" style="background:' + p.field + '">' +
+          '<span class="sw-dot" style="background:' + p.toranjInner + '"></span>' +
+        '</div>' +
+        (locked ? '<span class="lock">🔒</span>' : '') +
+      '</div>' +
+      '<div class="meta">مرحله ' + faDigits(lvl) + '<small>' + theme.name + '</small></div>';
+    if(!locked) card.addEventListener('click', () => startGame(lvl));
+    grid.appendChild(card);
+  });
+}
+
+/* ================= جریان بازی ================= */
+const pauseBtn = document.getElementById('pauseBtn');
+
+function updatePauseBtn(){
+  const inGame = state===S.READY || state===S.PLAY || state===S.PAUSED || state===S.LEVEL_COMPLETE;
+  pauseBtn.classList.toggle('hidden', !inGame);
+  pauseBtn.textContent = state===S.PAUSED ? '▶' : '⏸';
+}
+
+function startLevel(levelNum){
+  LevelManager.currentLevel = levelNum;
+  level = levelNum;
+  applyTheme(levelNum);
+  flowers = LevelManager.buildFlowersForLevel(levelNum);
+  drops = []; sparks = []; comboDisplays = [];
+  ScoreSystem.reset();
+  paddle.w = paddle.baseW; paddle.wideT = 0;
+  levelStartScore = score;
+  levelAnnounceTimer = 1900;
+  resetBall();
+  state = S.READY;
+  UI.hideAll();
+  updatePauseBtn();
+}
+
+function startGame(fromLevel = 1){
+  Sound.ensure();
+  score = 0; lives = 3;
+  LevelManager.init();
+  LevelManager.currentLevel = fromLevel;
+  startLevel(fromLevel);
+}
+
+function endGame(){
+  const isWin = state === S.WIN;
+  const newRecord = StorageManager.saveHighScore(score);
+  document.getElementById('endTitle').textContent = isWin ? 'گل‌چینی تمام شد!' : 'ریشه‌ها توپ را بلعیدند';
+  document.getElementById('endSub').textContent = isWin
+    ? 'هر پنج فرش را بافتی! امتیاز نهایی: ' + faDigits(score)
+    : 'جان‌ها در مرحله ' + faDigits(level) + ' تمام شد. امتیاز: ' + faDigits(score);
+  document.getElementById('endRecord').textContent =
+    (newRecord ? 'رکورد جدید! ' : 'رکورد: ') + faDigits(StorageManager.getHighScore());
+  document.getElementById('btnRetry').textContent = isWin ? 'بافت دوباره' : 'تلاش دوباره‌ی مرحله';
+  UI.show('end');
+  updatePauseBtn();
+  if(isWin){
+    // آرپژ صعودی جشن پیروزی روی گام
+    SCALE.forEach((note,i)=> setTimeout(()=>Sound.pluck(note,{dur:.5,gain:.24,bright:1.1}), i*90));
+  } else {
+    Sound.pluck(220,{dur:.4,gain:.24,warm:true});
+    setTimeout(()=>Sound.pluck(164.8,{dur:.7,gain:.26,warm:true}), 180);
+  }
+}
+
+/* ---------- PauseController ---------- */
+const PauseController = {
+  previousState: null,
+  pause() {
+    if(state !== S.PLAY && state !== S.READY) return;
+    this.previousState = state;
+    state = S.PAUSED;
+    document.getElementById('pauseInfo').textContent =
+      'مرحله ' + faDigits(level) + ' — ' + THEMES[level-1].name + ' | امتیاز: ' + faDigits(score);
+    UI.show('pause');
+    updatePauseBtn();
+  },
+  resume() {
+    if(state !== S.PAUSED) return;
+    state = this.previousState ?? S.READY;
+    this.previousState = null;
+    UI.hideAll();
+    updatePauseBtn();
+  },
+  restart() {
+    // شروع دوباره‌ی مرحله‌ی جاری با جانِ کامل و امتیازِ ابتدای مرحله
+    this.previousState = null;
+    score = levelStartScore;
+    lives = 3;
+    startLevel(LevelManager.currentLevel);
+  },
+  toggle() { this.isPaused() ? this.resume() : this.pause(); },
+  isPaused() { return state === S.PAUSED; },
+  handleInput(key) {
+    if(key === 'p' || key === 'P' || key === 'Escape') this.toggle();
+  },
+};
+
+function goToMenu(){
+  state = S.MENU;
+  PauseController.previousState = null;
+  UI.show('menu');
+  updatePauseBtn();
 }
 
 /* ================= ورودی ================= */
@@ -1066,54 +1492,45 @@ cvs.addEventListener('mousedown', () => { if(state===S.READY) launch(); });
 window.addEventListener('keydown', e => {
   if(e.key==='ArrowLeft') mouseX = Math.max(LEFT, mouseX-34);
   if(e.key==='ArrowRight') mouseX = Math.min(RIGHT, mouseX+34);
-  if(e.key===' ' && state===S.READY) launch();
+  if(e.key===' ' && state===S.READY){ e.preventDefault(); launch(); }
+  if((e.key==='p' || e.key==='P' || e.key==='Escape') &&
+     (state===S.PLAY || state===S.READY || state===S.PAUSED)){
+    PauseController.handleInput(e.key);
+  }
+  if(e.key==='m' || e.key==='M') toggleMute();
 });
 
-function showOverlay(){
-  const h1 = overlay.querySelector('h1');
-  const sub = overlay.querySelector('.sub');
-  if(state===S.WIN){
-    h1.textContent = 'گل‌چینی تمام شد!';
-    sub.textContent = 'همه‌ی مراحل را گذراندی! امتیاز نهایی: ' + faDigits(score);
-    startBtn.textContent = 'بافت دوباره';
-    // آرپژ صعودی جشن پیروزی روی گام
-    SCALE.forEach((note,i)=> setTimeout(()=>Sound.pluck(note,{dur:.5,gain:.24,bright:1.1}), i*90));
-  } else if(state===S.OVER){
-    h1.textContent = 'ریشه‌ها توپ را بلعیدند';
-    sub.textContent = 'جان‌ها تمام شد. امتیاز: ' + faDigits(score);
-    startBtn.textContent = 'تلاش دوباره';
-    Sound.pluck(220,{dur:.4,gain:.24,warm:true});
-    setTimeout(()=>Sound.pluck(164.8,{dur:.7,gain:.26,warm:true}), 180);
-  }
-  overlay.classList.remove('hidden');
-}
-
-function startGame(){
-  Sound.ensure();
-  score=0; lives=3; drops=[]; sparks=[]; combo=0;
-  level = 1;
-  paddle.w = paddle.baseW; paddle.wideT=0;
-  LevelManager.init();
-  LevelManager.reset();
-  flowers = LevelManager.buildFlowersForLevel(1);
-  // Fallback: if LevelManager returns empty array, use old buildFlowers
-  if (!flowers || flowers.length === 0) {
-    buildFlowers();
-  }
-  resetBall();
-  state = S.READY;
-  overlay.classList.add('hidden');
-}
-startBtn.addEventListener('click', startGame);
+/* دکمه‌های صفحات */
+document.getElementById('btnStart').addEventListener('click', () => startGame(1));
+document.getElementById('btnLevels').addEventListener('click', () => UI.show('levels'));
+document.getElementById('btnHelp').addEventListener('click', () => UI.show('help'));
+document.getElementById('btnLevelsBack').addEventListener('click', () => UI.show('menu'));
+document.getElementById('btnHelpBack').addEventListener('click', () => UI.show('menu'));
+document.getElementById('btnResume').addEventListener('click', () => PauseController.resume());
+document.getElementById('btnRestart').addEventListener('click', () => PauseController.restart());
+document.getElementById('btnPauseMenu').addEventListener('click', goToMenu);
+document.getElementById('btnEndMenu').addEventListener('click', goToMenu);
+document.getElementById('btnRetry').addEventListener('click', () => {
+  if(state === S.WIN) startGame(1);
+  else { score = levelStartScore; lives = 3; startLevel(LevelManager.currentLevel); }
+});
+pauseBtn.addEventListener('click', () => PauseController.toggle());
 
 /* دکمه‌ی قطع/وصل صدا */
 const muteBtn = document.getElementById('muteBtn');
-muteBtn.addEventListener('click', () => {
+function toggleMute(){
   Sound.ensure();
   Sound.muted = !Sound.muted;
+  StorageManager.saveMuted(Sound.muted);
   muteBtn.textContent = Sound.muted ? '🔇' : '🔊';
   muteBtn.classList.toggle('off', Sound.muted);
-});
+}
+muteBtn.addEventListener('click', toggleMute);
+if(StorageManager.getMuted()){
+  Sound.muted = true;
+  muteBtn.textContent = '🔇';
+  muteBtn.classList.add('off');
+}
 
 /* مقیاس واکنش‌گرا */
 function fit(){
@@ -1124,9 +1541,24 @@ function fit(){
 }
 addEventListener('resize', fit); fit();
 
-buildFlowers();          // فرش کامل در صفحه‌ی شروع دیده شود (menu display only)
+/* ================= شروع ================= */
+LevelManager.init();
+applyTheme(1);
+flowers = LevelManager.buildFlowersForLevel(1);   // فرش کامل پشت منو دیده شود
 resetBall();
+refreshMenu();
 requestAnimationFrame(loop);
+
+/* دستگیره‌ی کوچک برای آزمون خودکار */
+window.__golchin = {
+  S, LevelManager, StorageManager, ScoreSystem, PauseController, THEMES,
+  get state(){ return state; },
+  get score(){ return score; },
+  get lives(){ return lives; },
+  get level(){ return level; },
+  get flowers(){ return flowers; },
+  startGame, startLevel, goToMenu,
+};
 })();
 </script>
 </body>
