@@ -14,7 +14,7 @@
 - **توقف (Pause)** — ادامه، شروع دوباره‌ی مرحله، بازگشت به منو
 - **پایان** — نتیجه‌ی برد/باخت، امتیاز و رکورد
 
-## مراحل: پنج نقشه‌ی فرش اصیل
+## مراحل: ده نقشه‌ی فرش اصیل
 
 | مرحله | نقشه | چیدمان گل‌ها |
 |---|---|---|
@@ -23,6 +23,11 @@
 | ۳ | نائین آبی | لوزی |
 | ۴ | شیخ‌لطف‌الله فیروزه‌ای | حلقه‌های هم‌مرکز |
 | ۵ | مشهد زرشکی | لانه‌زنبوری |
+| ۶ | قشقایی شیراز | ترنج‌های لوزی چهارگانه |
+| ۷ | هریس سرخ | ستاره‌ی هشت‌پر شعاعی |
+| ۸ | قم ابریشم | بیضی‌های هم‌مرکز |
+| ۹ | ترکمن گل‌بوته | ردیف بوته‌های سه‌گل |
+| ۱۰ | تبریز ستاره | شبکه‌ی مورب |
 
 هر مرحله پالت رنگ، چیدمان، سرعت توپ و نسبت گل‌های دوضربه‌ای (شاه‌عباسی) مخصوص خودش را دارد.
 
@@ -45,4 +50,4 @@
 
 ---
 
-*Golchin — a Persian-carpet-themed breakout game in a single self-contained HTML file. Open `index.html` in any modern browser to play. Five levels, each styled after a classic Iranian carpet design (Kashan, Gonbad, Nain, Sheikh Lotfollah, Mashhad), with a main menu, level select, pause, combo scoring, and persistent progress.*
+*Golchin — a Persian-carpet-themed breakout game in a single self-contained HTML file. Open `index.html` in any modern browser to play. Ten levels, each styled after a classic Iranian carpet design (Kashan, Gonbad, Nain, Sheikh Lotfollah, Mashhad, Qashqai, Heris, Qom silk, Turkoman, Tabriz), with a main menu, level select, pause, combo scoring, and persistent progress.*

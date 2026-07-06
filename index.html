@@ -124,8 +124,8 @@
 
   /* ---------- کارت‌های انتخاب مرحله ---------- */
   #levelGrid{
-    display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 168px));
-    gap:14px; justify-content:center; width:100%; max-width:560px; margin-top:4px;
+    display:grid; grid-template-columns:repeat(auto-fit, minmax(104px, 122px));
+    gap:11px; justify-content:center; width:100%; max-width:580px; margin-top:4px;
   }
   .level-card{
     font-family:inherit; cursor:pointer; border:none; background:none; padding:0;
@@ -137,14 +137,14 @@
   .level-card:hover:not(:disabled){transform:translateY(-3px)}
   .level-card:focus-visible{outline:2.5px dashed var(--nokhodi); outline-offset:4px}
   .level-card:disabled{cursor:not-allowed; filter:grayscale(.75) brightness(.6)}
-  .level-card .sw{padding:9px; position:relative}
-  .level-card .sw-f{height:44px; border-radius:2px; display:flex; align-items:center; justify-content:center}
-  .level-card .sw-dot{width:20px; height:20px; border-radius:50%; border:2px solid rgba(255,255,255,.55)}
+  .level-card .sw{padding:7px; position:relative}
+  .level-card .sw-f{height:36px; border-radius:2px; display:flex; align-items:center; justify-content:center}
+  .level-card .sw-dot{width:17px; height:17px; border-radius:50%; border:2px solid rgba(255,255,255,.55)}
   .level-card .meta{
     background:var(--sormei); color:var(--nokhodi);
-    font-size:12.5px; font-weight:700; padding:6px 4px 7px;
+    font-size:12px; font-weight:700; padding:4px 3px 6px;
   }
-  .level-card .meta small{display:block; font-weight:400; font-size:11px; color:#d9c99fb0}
+  .level-card .meta small{display:block; font-weight:400; font-size:10.5px; color:#d9c99fb0}
   .level-card .lock{
     position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
     font-size:22px; text-shadow:0 2px 6px #000;
@@ -161,7 +161,7 @@
   <!-- منوی اصلی -->
   <section id="screen-menu" class="screen" aria-label="منوی اصلی">
     <h1>گل‌چین</h1>
-    <div class="sub">فرش‌شکنِ ایرانی — توپ را با شانه‌ی گلیم‌باف نگه دار و گل‌های متنِ فرش را بچین. پنج مرحله، پنج طرح فرش اصیل.</div>
+    <div class="sub">فرش‌شکنِ ایرانی — توپ را با شانه‌ی گلیم‌باف نگه دار و گل‌های متنِ فرش را بچین. ده مرحله، ده نقشه‌ی فرش اصیل.</div>
     <div class="record" id="menuRecord">رکورد: ۰</div>
     <div class="menu-btns">
       <button class="btn" id="btnStart">شروع بافت</button>
@@ -343,6 +343,101 @@ const THEMES = [
       hud:'#EAD9AE', hint:'rgba(234,217,174,.92)',
     }),
   },
+  {
+    name:'قشقایی شیراز',
+    desc:'متن آجری با لچک‌های سرمه‌ای و ترنج‌های لوزی عشایری',
+    pal: makePalette({
+      laki:'#A3441F', lakiD:'#7E3218', lakiL:'#C05A2B',
+      cream:'#F0E5C8', creamD:'#E0D0A6',
+      sormei:'#26283F', olive:'#5E6B44', oliveD:'#485338',
+      ajor:'#B96C35', nokhodi:'#EDDFB6', gold:'#C99C58',
+      field:'#A3441F', fieldTint:'#F0E5C8', fieldVine:'#26283F',
+      borderBg:'#EDE1C2', borderFlower:'#A3441F', borderFlowerCore:'#26283F',
+      frameLine:'#7E3218', frameOuter:'#26283F',
+      kilimBase:'#EDE1C2', kilimZig:'#26283F', kilimEdge:'#A3441F',
+      lachakBody:'#26283F', toranjOuter:'#26283F', toranjInner:'#9FB6CE',
+      shah:'#26283F', shahHurt:'#B96C35', shahCore:'#EDDFB6', shahDot:'#26283F',
+      khatai:'#EDDFB6', khataiCore:'#26283F',
+      barg:'#5E6B44', bargVein:'#485338',
+      hud:'#EDDFB6', hint:'rgba(240,229,200,.92)',
+    }),
+  },
+  {
+    name:'هریس سرخ',
+    desc:'متن قرمز روشن با ترنج هندسی سرمه‌ای و لچک‌های کرم',
+    pal: makePalette({
+      laki:'#B3271B', lakiD:'#1E1B36', lakiL:'#D8A93E',
+      cream:'#F2E9CF', creamD:'#E3D6AF',
+      sormei:'#1E1B36', olive:'#6B7B3A', oliveD:'#525F2C',
+      ajor:'#C98A2F', nokhodi:'#EFE4C0', gold:'#E0B93F',
+      field:'#B3271B', fieldTint:'#F2E9CF', fieldVine:'#F2E9CF',
+      borderBg:'#1E1B36', borderFlower:'#C98A2F', borderFlowerCore:'#F2E9CF',
+      frameLine:'#E0B93F', frameOuter:'#C98A2F',
+      kilimBase:'#EFE4C0', kilimZig:'#B3271B', kilimEdge:'#1E1B36',
+      lachakBody:'#F2E9CF', toranjOuter:'#1E1B36', toranjInner:'#8E1F17',
+      shah:'#3E5C94', shahHurt:'#C98A2F', shahCore:'#1E1B36', shahDot:'#E0B93F',
+      khatai:'#EFE4C0', khataiCore:'#B3271B',
+      barg:'#6B7B3A', bargVein:'#525F2C',
+      hud:'#EFE4C0', hint:'rgba(242,233,207,.92)',
+    }),
+  },
+  {
+    name:'قم ابریشم',
+    desc:'متن زرشکی پرنقش با ترنج بیضی کرم و حاشیه‌ی سرمه‌ای',
+    pal: makePalette({
+      laki:'#8E2320', lakiD:'#2A3050', lakiL:'#D9BE85',
+      cream:'#EAD9A8', creamD:'#DCC98F',
+      sormei:'#2A2337', olive:'#77683B', oliveD:'#5C5030',
+      ajor:'#B4552F', nokhodi:'#EFE1B8', gold:'#D2AF6B',
+      field:'#8E2320', fieldTint:'#EAD9A8', fieldVine:'#EAD9A8',
+      borderBg:'#2A3050', borderFlower:'#D2AF6B', borderFlowerCore:'#8E2320',
+      frameLine:'#EFE1B8', frameOuter:'#D2AF6B',
+      kilimBase:'#EFE1B8', kilimZig:'#8E2320', kilimEdge:'#2A3050',
+      lachakBody:'#EAD9A8', toranjOuter:'#8A6D3B', toranjInner:'#E4D5A4',
+      shah:'#C6803A', shahHurt:'#D2AF6B', shahCore:'#2A2337', shahDot:'#EFE1B8',
+      khatai:'#EFE1B8', khataiCore:'#8E2320',
+      barg:'#77683B', bargVein:'#5C5030',
+      hud:'#EFE1B8', hint:'rgba(239,225,184,.92)',
+    }),
+  },
+  {
+    name:'ترکمن گل‌بوته',
+    desc:'متن مشکی با ردیف بوته‌های گل و حاشیه‌ی خردلی',
+    pal: makePalette({
+      laki:'#B4872F', lakiD:'#8C6420', lakiL:'#C7492A',
+      cream:'#EFE0B2', creamD:'#DECF9A',
+      sormei:'#161310', olive:'#6E6A33', oliveD:'#545126',
+      ajor:'#C7703A', nokhodi:'#EBDCA9', gold:'#D9B054',
+      field:'#161310', fieldTint:'#D9B054', fieldVine:'#8C6420',
+      borderBg:'#C9993B', borderFlower:'#8A2B22', borderFlowerCore:'#EBDCA9',
+      frameLine:'#3A2C14', frameOuter:'#8A2B22',
+      kilimBase:'#C9993B', kilimZig:'#161310', kilimEdge:'#8A2B22',
+      lachakBody:'#2A241C', toranjOuter:'#3A2C14', toranjInner:'#B4872F',
+      shah:'#C7492A', shahHurt:'#D9B054', shahCore:'#2A241C', shahDot:'#D9B054',
+      khatai:'#D9B054', khataiCore:'#C7492A',
+      barg:'#6E6A33', bargVein:'#545126',
+      hud:'#EBDCA9', hint:'rgba(233,220,169,.9)',
+    }),
+  },
+  {
+    name:'تبریز ستاره',
+    desc:'متن شرابی با ستاره‌ی کرم و رگه‌های فیروزه‌ای',
+    pal: makePalette({
+      laki:'#9E2418', lakiD:'#141126', lakiL:'#3E7F74',
+      cream:'#F1E8CE', creamD:'#E2D6AE',
+      sormei:'#141126', olive:'#7FA05A', oliveD:'#5F7A41',
+      ajor:'#C4552B', nokhodi:'#EEE3C2', gold:'#E4C44C',
+      field:'#9E2418', fieldTint:'#F1E8CE', fieldVine:'#3E7F74',
+      borderBg:'#141126', borderFlower:'#C4552B', borderFlowerCore:'#EEE3C2',
+      frameLine:'#E4C44C', frameOuter:'#3E7F74',
+      kilimBase:'#EEE3C2', kilimZig:'#9E2418', kilimEdge:'#141126',
+      lachakBody:'#141126', toranjOuter:'#101B2E', toranjInner:'#F1E8CE',
+      shah:'#3E7F74', shahHurt:'#C4552B', shahCore:'#141126', shahDot:'#E4C44C',
+      khatai:'#EEE3C2', khataiCore:'#9E2418',
+      barg:'#7FA05A', bargVein:'#5F7A41',
+      hud:'#EEE3C2', hint:'rgba(241,232,206,.92)',
+    }),
+  },
 ];
 
 /* پالت جاری — با هر مرحله عوض می‌شود */
@@ -438,7 +533,7 @@ const StorageManager = {
 /* ---------- LevelManager ---------- */
 const LevelManager = {
   currentLevel: 1,
-  totalLevels: 5,
+  totalLevels: 10,
   levelConfigs: [],
   init() {
     this.levelConfigs = [];
@@ -452,15 +547,16 @@ const LevelManager = {
       else if (lvl === 2) shahRatio = 0.25;
       else shahRatio = Math.min(0.40 + 0.10 * (lvl - 3), 0.70);
 
-      // Drop probability: 0.12 base, reduced by 30% for levels >= 4
-      const dropProbability = lvl >= 4 ? 0.12 * 0.7 : 0.12;
+      // Drop probability: 0.12 base, reduced for later levels
+      const dropProbability = lvl >= 8 ? 0.12 * 0.55 : lvl >= 4 ? 0.12 * 0.7 : 0.12;
 
       // Flower counts from design table
-      const flowerCounts = [45, 55, 60, 65, 70];
+      const flowerCounts = [45, 55, 60, 65, 70, 60, 64, 68, 60, 72];
       const flowerCount = flowerCounts[lvl - 1];
 
       // Arrangement patterns from design table
-      const arrangements = ['grid', 'offset', 'diamond', 'rings', 'honeycomb'];
+      const arrangements = ['grid', 'offset', 'diamond', 'rings', 'honeycomb',
+                            'tridiamond', 'star', 'ovals', 'bouquets', 'lattice'];
       const arrangement = arrangements[lvl - 1];
 
       this.levelConfigs.push({
@@ -564,10 +660,90 @@ const LevelManager = {
         }
         rowIdx++;
       }
+    } else if (arr === 'tridiamond') {
+      // Qashqai: stacked diamond medallions — top, bottom, and two side diamonds
+      const cells = [
+        { cx: centerX, cy: chTop + fieldH * .15, w: fieldW * .58, h: fieldH * .27 },
+        { cx: LEFT + fieldW * .15, cy: centerY, w: fieldW * .32, h: fieldH * .32 },
+        { cx: LEFT + fieldW * .85, cy: centerY, w: fieldW * .32, h: fieldH * .32 },
+        { cx: centerX, cy: chTop + fieldH * .85, w: fieldW * .58, h: fieldH * .27 },
+      ];
+      for (let cellIdx = 0; cellIdx < cells.length; cellIdx++) {
+        const cell = cells[cellIdx];
+        const cols = 7, rows = 5;
+        for (let r = 0; r < rows; r++) {
+          for (let cIdx = 0; cIdx < cols; cIdx++) {
+            const x = cell.cx + (cIdx - (cols - 1) / 2) * (cell.w / cols);
+            const y = cell.cy + (r - (rows - 1) / 2) * (cell.h / rows);
+            const nx = Math.abs((x - cell.cx) / (cell.w * .5));
+            const ny = Math.abs((y - cell.cy) / (cell.h * .5));
+            if (nx + ny <= 1.0) candidates.push({ x, y, r: r + cellIdx * rows, c: cIdx });
+          }
+        }
+      }
+    } else if (arr === 'star') {
+      // Heris: eight radial spokes around the medallion, thicker near the center
+      const spokes = 8;
+      const maxR = Math.min(fieldW, fieldH) * .52;
+      for (let s = 0; s < spokes; s++) {
+        const a = s * (2 * Math.PI / spokes) - Math.PI / 2;
+        let idx = 0;
+        for (let rad = toranj.r - 20; rad <= maxR; rad += 36) {
+          const x = centerX + Math.cos(a) * rad;
+          const y = centerY + Math.sin(a) * rad * 1.05;
+          candidates.push({ x, y, r: s, c: idx });
+          if (rad < maxR * .62) {
+            const px = Math.cos(a + Math.PI / 2) * 21, py = Math.sin(a + Math.PI / 2) * 21;
+            candidates.push({ x: x + px, y: y + py, r: s, c: idx + 20 });
+            candidates.push({ x: x - px, y: y - py, r: s, c: idx + 40 });
+          }
+          idx++;
+        }
+      }
+    } else if (arr === 'ovals') {
+      // Qom: concentric oval rings echoing the silk medallion
+      const rings = 4;
+      for (let ring = 1; ring <= rings; ring++) {
+        const rx = fieldW * .16 + (ring - 1) * 36;
+        const ry = fieldH * .14 + (ring - 1) * 32;
+        const count = Math.max(8, Math.round(2 * Math.PI * Math.max(rx, ry) / 42));
+        for (let i = 0; i < count; i++) {
+          const a = (i / count) * 2 * Math.PI;
+          candidates.push({ x: centerX + Math.cos(a) * rx, y: centerY + Math.sin(a) * ry, r: ring, c: i });
+        }
+      }
+    } else if (arr === 'bouquets') {
+      // Turkoman: rows of three-flower bouquets like the repeating gol-buteh motif
+      const bCols = 4, bRows = 6;
+      const cw = fieldW / bCols, ch = fieldH / bRows;
+      for (let r = 0; r < bRows; r++) {
+        const offset = (r % 2) ? cw * .5 : 0;
+        for (let cIdx = 0; cIdx < bCols; cIdx++) {
+          const bx = LEFT + cw * (cIdx + .5) + offset;
+          const by = chTop + ch * (r + .5);
+          if (bx <= LEFT || bx >= RIGHT) continue;
+          candidates.push({ x: bx, y: by - 15, r, c: cIdx });
+          candidates.push({ x: bx - 17, y: by + 12, r, c: cIdx + 10 });
+          candidates.push({ x: bx + 17, y: by + 12, r, c: cIdx + 20 });
+        }
+      }
+    } else if (arr === 'lattice') {
+      // Tabriz: diagonal lattice net across the whole field
+      const cols = 11, rows = 14;
+      const cw = fieldW / cols, ch = fieldH / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let cIdx = 0; cIdx < cols; cIdx++) {
+          if ((r + cIdx) % 2 !== 0) continue;
+          const x = LEFT + cw * (cIdx + .5);
+          const y = chTop + ch * (r + .5);
+          candidates.push({ x, y, r, c: cIdx });
+        }
+      }
     }
 
     // Filter out candidates that overlap obstacles (toranj, pendants, lachaks)
     const validCandidates = candidates.filter(pos => {
+      if (pos.x < LEFT + 22 || pos.x > RIGHT - 22 || pos.y < chTop - 6 || pos.y > chBot + 6) return false;
       if (Math.hypot(pos.x - toranj.x, pos.y - toranj.y) < toranj.r + 34) return false;
       if (Math.hypot(pos.x - pendUp.x, pos.y - pendUp.y) < pendUp.r + 30) return false;
       if (Math.hypot(pos.x - pendDn.x, pos.y - pendDn.y) < pendDn.r + 30) return false;
@@ -1529,7 +1705,7 @@ function endGame(){
   const newRecord = StorageManager.saveHighScore(score);
   document.getElementById('endTitle').textContent = isWin ? 'گل‌چینی تمام شد!' : 'ریشه‌ها توپ را بلعیدند';
   document.getElementById('endSub').textContent = isWin
-    ? 'هر پنج فرش را بافتی! امتیاز نهایی: ' + faDigits(score)
+    ? 'هر ده فرش را بافتی! امتیاز نهایی: ' + faDigits(score)
     : 'جان‌ها در مرحله ' + faDigits(level) + ' تمام شد. امتیاز: ' + faDigits(score);
   document.getElementById('endRecord').textContent =
     (newRecord ? 'رکورد جدید! ' : 'رکورد: ') + faDigits(StorageManager.getHighScore());
